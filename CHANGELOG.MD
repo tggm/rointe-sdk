@@ -1,7 +1,14 @@
 # Changelog
 
 - V1.6.0
-  - Bug fixes
+  - Fixed `ApiResponse` being created with missing arguments on "no response" errors, which raised `TypeError`
+  - Fixed `get_installation_by_id` failure path returning the `ApiResponse` class instead of the error response
+  - Fixed energy stats `created` timestamp storing the `datetime.now` function instead of its value
+  - Fixed `_send_patch_request` crashing when called without a body
+  - Token refresh now returns `False` on network errors, consistent with its other failure paths
+  - `firmware_version` and `latest_firmware_version` are now `Optional[str]`
+  - Added type hints across the package (passes mypy)
+  - Tooling: pre-commit with mypy, flake8 and isort; dev dependencies moved to `requirements-dev.txt`
 - V1.5.1
   - Fix support for CT.2 Thermostat #10
 - V1.5.0
