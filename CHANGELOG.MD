@@ -1,5 +1,10 @@
 # Changelog
 
+- V1.6.1
+  - No code changes
+  - `requirements.txt` only lists runtime dependencies; dev tooling moved to `requirements-dev.txt`
+  - Fixed project name and version in `pyproject.toml`
+  - Added development setup instructions to the README
 - V1.6.0
   - Fixed `ApiResponse` being created with missing arguments on "no response" errors, which raised `TypeError`
   - Fixed `get_installation_by_id` failure path returning the `ApiResponse` class instead of the error response

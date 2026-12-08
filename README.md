@@ -5,7 +5,8 @@
 `rointe-sdk` is a Python 3 library for the Rointe HomeAssistant integration via a REST API.
 
 - [Installation](#Installation)
-- [Supported devices] (#supported-devices)
+- [Supported devices](#supported-devices)
+- [Development](#development)
 
 ## Installation
 
@@ -22,6 +23,17 @@ Currently supported devices include:
 - Olympia radiators
 - Wi-Fi enabled towel rails
 - Thermostat
+
+## Development
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+pre-commit install
+```
+
+`requirements.txt` holds only the runtime dependencies (it is read by `setup.py`);
+development tooling goes in `requirements-dev.txt`.
 
 ## Contributions used
 
