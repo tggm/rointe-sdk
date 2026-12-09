@@ -14,7 +14,7 @@ with open("README.md", encoding="utf-8") as fh:
 
 setup(
     name="rointe-sdk",
-    version="1.6.1",
+    version="1.6.2",
     author="tggm",
     description="Python SDK for rointeconnect.com",
     long_description=doc_long_description,

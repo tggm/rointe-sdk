@@ -23,6 +23,6 @@ extend-ignore = "E203, W503"
 
 [tool.poetry]
 name = "rointe-sdk"
-version = "1.6.1"
+version = "1.6.2"
 description = "Rointe SDK lib"
 authors = ["tggm"]
