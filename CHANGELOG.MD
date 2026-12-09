@@ -1,5 +1,11 @@
 # Changelog
 
+- V1.6.2
+  - HTTP errors (for example 401) are now reported with their status code instead of "No response from API"
+  - Every request now has a 15 second timeout, so a stalled connection no longer blocks the caller
+  - Energy stats look back up to 24 hours (was 5), so they still return the last value after a night without heating
+  - Turning a device off in manual mode no longer sets its target temperature to 20 °C (tggm/rointe-radiators#43)
+  - `set_device_mode` takes an optional `temp` for heat mode (defaults to the comfort temperature)
 - V1.6.1
   - No code changes
   - `requirements.txt` only lists runtime dependencies; dev tooling moved to `requirements-dev.txt`
