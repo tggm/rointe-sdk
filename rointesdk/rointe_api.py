@@ -25,6 +25,7 @@ from .settings import (
     FIREBASE_DEVICES_PATH_BY_ID,
     FIREBASE_GLOBAL_SETTINGS_PATH,
     FIREBASE_INSTALLATIONS_PATH,
+    REQUEST_TIMEOUT_SECONDS,
 )
 from .utils import build_update_map
 
@@ -103,9 +104,6 @@ class RointeAPI:
         except RequestException:
             return False
 
-        if not response:
-            return False
-
         if response.status_code != 200:
             return False
 
@@ -181,14 +179,11 @@ class RointeAPI:
             response = requests.post(
                 f"{AUTH_HOST}{AUTH_ACCT_INFO_URL}?key={FIREBASE_APP_KEY}",
                 data=payload,
+
+                timeout=AUTH_TIMEOUT_SECONDS,
             )
         except RequestException as e:
             return ApiResponse(False, None, f"Network error {e}")
-
-        if not response:
-            return ApiResponse(
-                False, None, "No response from API call to get_local_id()"
-            )
 
         if response.status_code != 200:
             return ApiResponse(
@@ -247,14 +242,9 @@ class RointeAPI:
         url = f"{FIREBASE_DEFAULT_URL}{FIREBASE_INSTALLATIONS_PATH}"
 
         try:
-            response = requests.get(url, params=args)
+            response = requests.get(url, params=args, timeout=REQUEST_TIMEOUT_SECONDS)
         except RequestException as e:
             return ApiResponse(False, None, f"Network error {e}")
-
-        if not response:
-            return ApiResponse(
-                False, None, "No response from API in get_installation_by_id()"
-            )
 
         if response.status_code != 200:
             return ApiResponse(
@@ -279,16 +269,10 @@ class RointeAPI:
 
         try:
             response = requests.get(
-                url,
-                params=args,
+                url, params=args, timeout=REQUEST_TIMEOUT_SECONDS
             )
         except RequestException as e:
             return ApiResponse(False, None, f"Network error {e}")
-
-        if not response:
-            return ApiResponse(
-                False, None, "No response from API in get_latest_firmware()"
-            )
 
         if response.status_code != 200:
             return ApiResponse(
@@ -316,14 +300,9 @@ class RointeAPI:
         url = f"{FIREBASE_DEFAULT_URL}{FIREBASE_INSTALLATIONS_PATH}"
 
         try:
-            response = requests.get(url, params=args)
+            response = requests.get(url, params=args, timeout=REQUEST_TIMEOUT_SECONDS)
         except RequestException as e:
             return ApiResponse(False, None, f"Network error {e}")
-
-        if not response:
-            return ApiResponse(
-                False, None, "No response from API in get_installations()"
-            )
 
         if response.status_code != 200:
             return ApiResponse(
@@ -356,12 +335,10 @@ class RointeAPI:
                     FIREBASE_DEFAULT_URL, FIREBASE_DEVICES_PATH_BY_ID.format(device_id)
                 ),
                 params=args,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
         except RequestException as e:
             return ApiResponse(False, None, f"Network error {e}")
-
-        if not response:
-            return ApiResponse(False, None, "No response from API in get_device()")
 
         if response.status_code != 200:
             return ApiResponse(
@@ -413,14 +390,9 @@ class RointeAPI:
         )
 
         try:
-            response = requests.get(url, params=args)
+            response = requests.get(url, params=args, timeout=REQUEST_TIMEOUT_SECONDS)
         except RequestException as e:
             return ApiResponse(False, None, f"Network error {e}")
-
-        if not response:
-            return ApiResponse(
-                False, None, "No response from API in _retrieve_hour_energy_stats()"
-            )
 
         if response.status_code != 200:
             return ApiResponse(
@@ -586,12 +558,10 @@ class RointeAPI:
                 url,
                 params=params,
                 json=body,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
         except RequestException as e:
             return ApiResponse(False, None, f"Communications error {e}")
-
-        if not response:
-            return ApiResponse(False, None, None)
 
         if response.status_code != 200:
             return ApiResponse(False, None, None)
