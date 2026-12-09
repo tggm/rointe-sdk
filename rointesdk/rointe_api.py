@@ -471,8 +471,13 @@ class RointeAPI:
 
         return self._send_patch_request(url, args, body)
 
-    def set_device_mode(self, device: RointeDevice, hvac_mode: str) -> ApiResponse:
-        """Set the HVAC mode."""
+    def set_device_mode(
+        self, device: RointeDevice, hvac_mode: str, temp: Optional[float] = None
+    ) -> ApiResponse:
+        """Set the HVAC mode.
+
+        For "heat", temp is the target temperature (defaults to comfort).
+        """
 
         if not self._ensure_valid_auth():
             return ApiResponse(False, None, "Invalid authentication.")
@@ -491,19 +496,13 @@ class RointeAPI:
                 body = {"power": False, "mode": "auto", "status": "off"}
                 return self._send_patch_request(url, args, body)
             else:
-                # When turning the device off, we need to set the temperature first.
-                set_mode_response = self._send_patch_request(url, args, {"temp": 20})
-
-                if not set_mode_response.success:
-                    return set_mode_response
-
-                # Then we can turn the device off.
                 body = {"power": False, "mode": "manual", "status": "off"}
                 return self._send_patch_request(url, args, body)
 
         elif hvac_mode == "heat":
+            heat_temp = device.comfort_temp if temp is None else temp
             set_mode_response = self._send_patch_request(
-                url, args, {"temp": device.comfort_temp}
+                url, args, {"temp": heat_temp}
             )
 
             if not set_mode_response.success:
