@@ -179,7 +179,6 @@ class RointeAPI:
             response = requests.post(
                 f"{AUTH_HOST}{AUTH_ACCT_INFO_URL}?key={FIREBASE_APP_KEY}",
                 data=payload,
-
                 timeout=AUTH_TIMEOUT_SECONDS,
             )
         except RequestException as e:
@@ -268,9 +267,7 @@ class RointeAPI:
         args = {"auth": self.auth_token}
 
         try:
-            response = requests.get(
-                url, params=args, timeout=REQUEST_TIMEOUT_SECONDS
-            )
+            response = requests.get(url, params=args, timeout=REQUEST_TIMEOUT_SECONDS)
         except RequestException as e:
             return ApiResponse(False, None, f"Network error {e}")
 
@@ -353,7 +350,8 @@ class RointeAPI:
         result: ApiResponse
         now = datetime.now()
 
-        # Attempt to retrieve the latest value. If not found, go back one hour. Max 5 tries.
+        # Attempt to retrieve the latest value. If not found, go back one hour, up to
+        # ENERGY_STATS_MAX_TRIES times.
         attempts = ENERGY_STATS_MAX_TRIES
         target_date = now.replace(
             minute=0, second=0, microsecond=0
@@ -563,6 +561,8 @@ class RointeAPI:
             return ApiResponse(False, None, f"Communications error {e}")
 
         if response.status_code != 200:
-            return ApiResponse(False, None, None)
+            return ApiResponse(
+                False, None, f"PATCH request returned {response.status_code}"
+            )
 
         return ApiResponse(True, None, None)
