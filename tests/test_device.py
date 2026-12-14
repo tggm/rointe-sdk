@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -128,17 +129,17 @@ def test_product_version_is_lowercased(
     assert device.rointe_product is RointeProduct.RADIATOR_V2
 
 
-def test_type_is_not_lowercased(
+def test_type_is_lowercased(
     device_1_data: dict[str, Any], energy_data: EnergyConsumptionData
 ) -> None:
-    """Pin: type is kept as sent, so an upper-case type has no product."""
+    """type is lowercased like product_version, so the product is still found."""
     payload = deepcopy(device_1_data)
     payload["data"]["type"] = "Radiator"
 
     device = build_device(payload, energy_data)
 
-    assert device.type == "Radiator"
-    assert device.rointe_product is None
+    assert device.type == "radiator"
+    assert device.rointe_product is RointeProduct.RADIATOR_V2
 
 
 def test_update_data(
@@ -401,10 +402,10 @@ def test_schedule_letters(
         assert device.get_current_schedule_mode() is expected
 
 
-def test_schedule_uses_utc_clock(
+def test_schedule_defaults_to_utc_clock(
     device_1_data: dict[str, Any], energy_data: EnergyConsumptionData
 ) -> None:
-    """Pin: the schedule is read at the UTC hour, ignoring the device's gmt field."""
+    """Without a time zone the schedule is read at the UTC hour."""
     payload = deepcopy(device_1_data)
     payload["data"]["gmt"] = 2
     payload["data"]["schedule"] = ["O" * 10 + "C" + "O" * 13] * 7
@@ -426,21 +427,18 @@ def test_schedule_uses_utc_clock(
         pytest.param(["C" * 12] * 7, id="twelve_hours"),
     ],
 )
-def test_short_schedule_raises(
+def test_short_schedule_has_no_mode(
     device_1_data: dict[str, Any],
     energy_data: EnergyConsumptionData,
     schedule: list[str],
 ) -> None:
-    """Pin: a schedule shorter than 7x24 raises IndexError."""
+    """A schedule shorter than 7x24 gives no schedule mode instead of failing."""
     payload = deepcopy(device_1_data)
     payload["data"]["schedule"] = schedule
     device = build_device(payload, energy_data)
 
-    with (
-        patch("rointesdk.utils.now", return_value=datetime(2022, 12, 18, 20, 0)),
-        pytest.raises(IndexError),
-    ):
-        device.get_current_schedule_mode()
+    with patch("rointesdk.utils.now", return_value=datetime(2022, 12, 18, 20, 0)):
+        assert device.get_current_schedule_mode() is ScheduleMode.NONE
 
 
 @pytest.mark.parametrize(
@@ -527,3 +525,44 @@ def test_unknown_product(
     device = build_device(payload, energy_data)
 
     assert device.rointe_product is None
+
+
+@pytest.mark.parametrize(
+    ("utc_time", "expected"),
+    [
+        pytest.param(
+            datetime(2026, 1, 14, 6, 30, tzinfo=timezone.utc),
+            ScheduleMode.COMFORT,
+            id="winter_utc_plus_1",
+        ),
+        pytest.param(
+            datetime(2026, 7, 14, 5, 30, tzinfo=timezone.utc),
+            ScheduleMode.COMFORT,
+            id="summer_utc_plus_2",
+        ),
+        pytest.param(
+            datetime(2026, 1, 14, 5, 30, tzinfo=timezone.utc),
+            ScheduleMode.ECO,
+            id="before_comfort_starts",
+        ),
+    ],
+)
+def test_schedule_uses_given_time_zone(
+    device_1_data: dict[str, Any],
+    energy_data: EnergyConsumptionData,
+    utc_time: datetime,
+    expected: ScheduleMode,
+) -> None:
+    """The schedule slot is read at the local hour of the given time zone."""
+    madrid = ZoneInfo("Europe/Madrid")
+    payload = deepcopy(device_1_data)
+    # Eco until 07:00 local time, comfort from 07:00.
+    payload["data"]["schedule"] = ["E" * 7 + "C" * 17] * 7
+    device = build_device(payload, energy_data)
+
+    with patch("rointesdk.utils.dt.datetime") as mock_datetime:
+        mock_datetime.now.return_value = utc_time.astimezone(madrid)
+        mode = device.get_current_schedule_mode(madrid)
+
+    mock_datetime.now.assert_called_once_with(madrid)
+    assert mode is expected

@@ -1,7 +1,15 @@
 # Changelog
 
 - V1.7.0
-  - No changes to the library code
+  - `RointeAPI` takes an optional `time_zone`. Auto mode picks the comfort/eco slot of the schedule at the local hour of that time zone (before, it always used UTC, which was off by 1–2 hours outside UTC), and hourly energy records are looked up in the same time zone. Without it, behaviour is unchanged
+  - `get_current_schedule_mode` takes an optional time zone, and returns no schedule mode instead of failing when the schedule is incomplete
+  - Login errors include Firebase's reason, e.g. `Authentication returned 400 (INVALID_PASSWORD)`
+  - `get_device` reports an error when the device does not exist (Firebase answers `null`), instead of success with no data
+  - `set_device_preset` rejects unknown presets instead of sending an empty update
+  - Installations without zones or without a location, invalid JSON, `null` bodies and incomplete login, token refresh and energy responses return an error instead of raising
+  - No token refresh is attempted when there is no refresh token
+  - The device type is lowercased like the product version
+  - Firmware helpers handle device-style versions (`2_0_1`) and missing `end_user` data
   - Added a test suite (pytest, with HTTP mocked) for the API client, the device model and the utilities
   - Added a Makefile: `make check` runs the linters and tests, `make release` checks the version and changelog before uploading
   - Added GitHub Actions CI running the checks and tests on Python 3.13 and 3.14

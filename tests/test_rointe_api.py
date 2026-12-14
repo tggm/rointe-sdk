@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Any, cast
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 import requests
@@ -14,7 +15,7 @@ from responses import matchers
 
 from rointesdk.device import RointeDevice
 from rointesdk.dto import EnergyConsumptionData
-from rointesdk.model import RointeProduct
+from rointesdk.model import RointeProduct, ScheduleMode
 from rointesdk.rointe_api import ApiResponse, RointeAPI
 from rointesdk.settings import (
     AUTH_ACCT_INFO_URL,
@@ -105,9 +106,9 @@ def mock_api() -> Iterator[responses.RequestsMock]:
 def api() -> RointeAPI:
     """An API client that is already logged in with a valid token."""
     client = RointeAPI(USERNAME, PASSWORD)
-    client.auth_token = AUTH_TOKEN  # type: ignore[assignment]
-    client.refresh_token = REFRESH_TOKEN  # type: ignore[assignment]
-    client.local_id = LOCAL_ID  # type: ignore[assignment]
+    client.auth_token = AUTH_TOKEN
+    client.refresh_token = REFRESH_TOKEN
+    client.local_id = LOCAL_ID
     client.auth_token_expire_date = NOW + timedelta(hours=1)
     return client
 
@@ -158,8 +159,18 @@ def test_initialize_authentication_success(mock_api: responses.RequestsMock) -> 
     [
         pytest.param(
             {"status": 400, "json": load_fixture("auth_login_invalid_password.json")},
-            "Authentication returned 400 (Bad Request)",
+            "Authentication returned 400 (INVALID_PASSWORD)",
             id="invalid_credentials",
+        ),
+        pytest.param(
+            {"status": 400, "body": "not json"},
+            "Authentication returned 400 (Bad Request)",
+            id="bad_request_without_reason",
+        ),
+        pytest.param(
+            {"status": 200, "json": {"idToken": "fake-id-token"}},
+            "Authentication returned invalid or empty response",
+            id="missing_tokens",
         ),
         pytest.param(
             {"status": 503, "body": "Service Unavailable"},
@@ -258,26 +269,16 @@ def test_token_refresh_failure(
     assert len(mock_api.calls) == 1
 
 
-def test_refresh_attempted_when_never_logged_in(
+def test_no_refresh_when_never_logged_in(
     mock_api: responses.RequestsMock,
 ) -> None:
-    """Without login, a refresh is still attempted with no refresh token at all.
-
-    Documents current behaviour: requests drops the None refresh_token from the form.
-    """
-    mock_api.post(
-        AUTH_REFRESH_ENDPOINT,
-        status=400,
-        match=[
-            KEY_QUERY,
-            matchers.urlencoded_params_matcher({"grant_type": "refresh_token"}),
-        ],
-    )
+    """Without login there is no refresh token, so nothing is sent."""
     client = RointeAPI(USERNAME, PASSWORD)
 
     assert client.get_device(DEVICE_ID) == ApiResponse(
         False, None, "Invalid authentication."
     )
+    assert len(mock_api.calls) == 0
 
 
 @pytest.mark.parametrize(
@@ -292,6 +293,11 @@ def test_refresh_attempted_when_never_logged_in(
             {"status": 401},
             ApiResponse(False, None, "get_local_id() returned 401"),
             id="http_401",
+        ),
+        pytest.param(
+            {"json": {"users": []}},
+            ApiResponse(False, None, "get_local_id() returned invalid data"),
+            id="no_users",
         ),
     ],
 )
@@ -336,6 +342,12 @@ def test_get_installations_success(
     [
         pytest.param(
             {"json": {}}, "No Rointe installations found.", id="empty"
+        ),
+        pytest.param(NULL_BODY, "No Rointe installations found.", id="null"),
+        pytest.param(
+            {"json": {"-Nfake": "not an installation"}},
+            "No Rointe installations found.",
+            id="invalid_entry",
         ),
         pytest.param(
             {"status": 401, "json": {"error": "Permission denied"}},
@@ -428,12 +440,6 @@ def test_get_installation_devices_failure(
     )
 
 
-@pytest.mark.xfail(
-    reason="get_installation_devices raises KeyError when an installation has no "
-    "'zones' key instead of returning an empty list",
-    raises=KeyError,
-    strict=True,
-)
 def test_get_installation_devices_without_zones_key(
     api: RointeAPI, mock_api: responses.RequestsMock
 ) -> None:
@@ -487,14 +493,22 @@ def test_get_device_failure(
     assert api.get_device(DEVICE_ID) == ApiResponse(False, None, expected_error)
 
 
-def test_get_device_unknown_device_returns_none(
-    api: RointeAPI, mock_api: responses.RequestsMock
+@pytest.mark.parametrize(
+    "response_kwargs",
+    [
+        pytest.param(NULL_BODY, id="null"),
+        pytest.param({"body": "not json"}, id="invalid_json"),
+    ],
+)
+def test_get_device_unknown_device(
+    api: RointeAPI, mock_api: responses.RequestsMock, response_kwargs: dict[str, Any]
 ) -> None:
-    """Documents current behaviour: Firebase answers null for unknown ids and
-    get_device reports that as a success with no data."""
-    mock_api.get(DEVICE_URL, **NULL_BODY)
+    """Firebase answers null for unknown ids: that is reported as an error."""
+    mock_api.get(DEVICE_URL, **response_kwargs)
 
-    assert api.get_device(DEVICE_ID) == ApiResponse(True, None, None)
+    assert api.get_device(DEVICE_ID) == ApiResponse(
+        False, None, f"Device {DEVICE_ID} not found."
+    )
 
 
 @pytest.mark.parametrize(
@@ -600,11 +614,6 @@ def test_set_device_preset(
     ]
 
 
-@pytest.mark.xfail(
-    reason="set_device_preset sends a PATCH with only last_sync_datetime_app for an "
-    "unknown preset and reports success instead of returning an error",
-    strict=True,
-)
 def test_set_device_preset_unknown(
     api: RointeAPI, mock_api: responses.RequestsMock, device_1_data: dict[str, Any]
 ) -> None:
@@ -1015,3 +1024,94 @@ def test_token_refresh_passes_timeout(
 
     timeout = mock_api.calls[0].request.req_kwargs["timeout"]  # type: ignore[attr-defined]
     assert timeout == AUTH_TIMEOUT_SECONDS
+
+
+def test_get_installations_without_location(
+    api: RointeAPI, mock_api: responses.RequestsMock
+) -> None:
+    """An installation without a location is named by its id."""
+    mock_api.get(INSTALLATIONS_URL, json={"-Nfake": {"userid": LOCAL_ID}})
+
+    assert api.get_installations() == ApiResponse(True, {"-Nfake": "-Nfake"}, None)
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        pytest.param({"kw_h": 0.5}, id="missing_effective_power"),
+        pytest.param({"kw_h": "n/a", "effective_power": 1}, id="not_a_number"),
+    ],
+)
+def test_get_latest_energy_stats_invalid_record(
+    api: RointeAPI, mock_api: responses.RequestsMock, record: dict[str, Any]
+) -> None:
+    """A malformed hourly record is reported as an error."""
+    hour = NOW.replace(minute=0, second=0, microsecond=0)
+    mock_api.get(energy_url(hour), json=record)
+
+    assert api.get_latest_energy_stats(DEVICE_ID) == ApiResponse(
+        False, None, "Energy stats returned invalid data"
+    )
+
+
+def test_token_refresh_missing_keys(
+    api: RointeAPI, mock_api: responses.RequestsMock
+) -> None:
+    """A refresh response without all token fields counts as a failed refresh."""
+    api.auth_token_expire_date = NOW - timedelta(seconds=1)
+    mock_api.post(AUTH_REFRESH_ENDPOINT, json={"id_token": "fake-new-token"})
+
+    assert api.get_device(DEVICE_ID) == ApiResponse(
+        False, None, "Invalid authentication."
+    )
+
+
+def test_set_device_mode_auto_uses_api_time_zone(
+    mock_api: responses.RequestsMock, device_1_data: dict[str, Any]
+) -> None:
+    """The API's time zone is used to pick the schedule slot."""
+    madrid = ZoneInfo("Europe/Madrid")
+    client = RointeAPI(USERNAME, PASSWORD, time_zone=madrid)
+    client.auth_token = AUTH_TOKEN
+    client.refresh_token = REFRESH_TOKEN
+    client.auth_token_expire_date = NOW + timedelta(hours=1)
+    mock_api.patch(DEVICE_DATA_URL, json={})
+    device = make_device(device_1_data)
+
+    with patch.object(
+        RointeDevice, "get_current_schedule_mode", return_value=ScheduleMode.ECO
+    ) as schedule_mode:
+        client.set_device_mode(device, "auto")
+
+    schedule_mode.assert_called_once_with(madrid)
+    assert sent_bodies(mock_api)[0]["temp"] == device.eco_temp
+
+
+def test_get_latest_energy_stats_uses_api_time_zone(
+    mock_api: responses.RequestsMock,
+) -> None:
+    """The hourly energy record is looked up in the API's time zone."""
+    madrid = ZoneInfo("Europe/Madrid")
+    client = RointeAPI(USERNAME, PASSWORD, time_zone=madrid)
+    client.auth_token = AUTH_TOKEN
+    client.refresh_token = REFRESH_TOKEN
+    client.auth_token_expire_date = NOW + timedelta(hours=1)
+    asked: list[Any] = []
+    local_now = datetime(2026, 1, 21, 11, 30, tzinfo=madrid)
+
+    class RecordingDatetime(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:  # type: ignore[override]
+            asked.append(tz)
+            return local_now if tz else local_now.replace(tzinfo=None)
+
+    mock_api.get(
+        f"{ENERGY_BASE_URL}2026/01/21/energy/110000.json",
+        json=load_fixture("energy_hour.json"),
+    )
+
+    with patch("rointesdk.rointe_api.datetime", RecordingDatetime):
+        result = client.get_latest_energy_stats(DEVICE_ID)
+
+    assert result.success
+    assert madrid in asked

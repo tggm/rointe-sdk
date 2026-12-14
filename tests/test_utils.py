@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
-from packaging.version import InvalidVersion
 
 from rointesdk import utils
 from rointesdk.dto import EnergyConsumptionData
@@ -63,7 +62,6 @@ def test_find_max_fw_version_without_end_user() -> None:
     assert utils.find_max_fw_version(data, "radiator", "v2") is None
 
 
-@pytest.mark.xfail(reason="Empty end_user returns the string 'None'", strict=True)
 def test_find_max_fw_version_empty_end_user() -> None:
     """An empty end_user list should give no version."""
     data: dict[str, Any] = {"radiator": {"v2": {"end_user": {}}}}
@@ -72,11 +70,12 @@ def test_find_max_fw_version_empty_end_user() -> None:
 
 
 def test_find_max_fw_version_underscore_versions() -> None:
-    """Pin: device-style versions such as 2_0_1 are not parseable."""
-    data: dict[str, Any] = {"radiator": {"v2": {"end_user": {"2_0_1": {}}}}}
+    """Device-style versions such as 2_0_1 are compared and returned as sent."""
+    data: dict[str, Any] = {
+        "radiator": {"v2": {"end_user": {"2_0_1": {}, "2_1_3": {}, "2_0_10": {}}}}
+    }
 
-    with pytest.raises(InvalidVersion):
-        utils.find_max_fw_version(data, "radiator", "v2")
+    assert utils.find_max_fw_version(data, "radiator", "v2") == "2_1_3"
 
 
 @pytest.mark.parametrize(
@@ -101,11 +100,10 @@ def test_build_product_fw_map(
 
 
 def test_build_product_fw_map_without_end_user() -> None:
-    """Pin: unlike find_max_fw_version, a missing end_user raises KeyError."""
+    """A product without end_user firmware has an empty upgrade map."""
     data: dict[str, Any] = {"radiator": {"v2": {"beta": {}}}}
 
-    with pytest.raises(KeyError):
-        utils.build_product_fw_map(RointeProduct.RADIATOR_V2, data)
+    assert utils.build_product_fw_map(RointeProduct.RADIATOR_V2, data) == {}
 
 
 def test_build_update_map() -> None:

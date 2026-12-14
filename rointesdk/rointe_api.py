@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import namedtuple
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -32,19 +32,35 @@ from .utils import build_update_map
 ApiResponse = namedtuple("ApiResponse", ["success", "data", "error_message"])
 
 
+def _json_or_none(response: requests.Response) -> Any:
+    """Return the decoded JSON body, or None when it is not valid JSON."""
+    try:
+        return response.json()
+    except ValueError:
+        return None
+
+
 class RointeAPI:
     """Rointe API Communication. Handles low level calls to the API."""
 
-    def __init__(self, username: str, password: str):
-        """Initializes the API"""
+    def __init__(
+        self, username: str, password: str, time_zone: Optional[tzinfo] = None
+    ):
+        """Initializes the API.
+
+        time_zone is the installation's time zone. It is used to pick the current
+        schedule slot and the hourly energy record. Defaults to UTC for the schedule
+        and to the host's local time for energy.
+        """
 
         self.username: Optional[str] = username
         self.password: Optional[str] = password
+        self.time_zone = time_zone
 
-        self.refresh_token = None
-        self.auth_token = None
+        self.refresh_token: Optional[str] = None
+        self.auth_token: Optional[str] = None
         self.auth_token_expire_date: Optional[datetime] = None
-        self.local_id = None
+        self.local_id: Optional[str] = None
 
     def initialize_authentication(self) -> ApiResponse:
         """
@@ -93,6 +109,9 @@ class RointeAPI:
     def _refresh_token(self) -> bool:
         """Refreshes authentication."""
 
+        if not self.refresh_token:
+            return False
+
         payload = {"grant_type": "refresh_token", "refresh_token": self.refresh_token}
 
         try:
@@ -107,9 +126,11 @@ class RointeAPI:
         if response.status_code != 200:
             return False
 
-        response_json = response.json()
+        response_json = _json_or_none(response)
 
-        if not response_json or "id_token" not in response_json:
+        if not isinstance(response_json, dict) or not all(
+            key in response_json for key in ("id_token", "expires_in", "refresh_token")
+        ):
             return False
 
         self.auth_token = response_json["id_token"]
@@ -139,20 +160,24 @@ class RointeAPI:
             return ApiResponse(False, None, f"Network error {e}")
 
         if response.status_code == 400:
-            return ApiResponse(
-                False,
-                None,
-                "Authentication returned 400 (Bad Request)",
-            )
+            # Firebase explains why, e.g. INVALID_PASSWORD or EMAIL_NOT_FOUND.
+            error_json = _json_or_none(response)
+            reason = "Bad Request"
+            if isinstance(error_json, dict) and isinstance(error_json.get("error"), dict):
+                reason = error_json["error"].get("message") or reason
+            return ApiResponse(False, None, f"Authentication returned 400 ({reason})")
 
         if response.status_code != 200:
             return ApiResponse(
                 False, None, "Authentication returned: " + str(response.status_code)
             )
 
-        response_json = response.json()
+        response_json = _json_or_none(response)
 
-        if not response_json or "idToken" not in response_json:
+        if not isinstance(response_json, dict) or not all(
+            key in response_json
+            for key in ("idToken", "expiresIn", "refreshToken", "localId")
+        ):
             return ApiResponse(
                 False, None, "Authentication returned invalid or empty response"
             )
@@ -189,9 +214,14 @@ class RointeAPI:
                 False, None, f"get_local_id() returned {response.status_code}"
             )
 
-        response_json = response.json()
+        response_json = _json_or_none(response)
 
-        return ApiResponse(True, response_json["users"][0]["localId"], None)
+        try:
+            local_id = response_json["users"][0]["localId"]
+        except (KeyError, IndexError, TypeError):
+            return ApiResponse(False, None, "get_local_id() returned invalid data")
+
+        return ApiResponse(True, local_id, None)
 
     def get_installation_devices(self, installation_id: str) -> ApiResponse:
         """Retrieve all devices present in an installation."""
@@ -202,14 +232,14 @@ class RointeAPI:
 
         detected_devices: List[str] = []
 
-        for zone_key in installation_response.data["zones"]:
-            detected_devices.extend(
-                self._extract_devices(installation_response.data["zones"].get(zone_key))
-            )
+        zones = installation_response.data.get("zones") or {}
+
+        for zone_key in zones:
+            detected_devices.extend(self._extract_devices(zones.get(zone_key)))
 
         return ApiResponse(True, detected_devices, None)
 
-    def _extract_devices(self, zone_data: dict[str, Any]) -> List[str]:
+    def _extract_devices(self, zone_data: Optional[dict[str, Any]]) -> List[str]:
         """Parses a single zone block recursively."""
 
         if not zone_data:
@@ -250,9 +280,11 @@ class RointeAPI:
                 False, None, f"get_installation_by_id() returned {response.status_code}"
             )
 
-        reponse_json = response.json()
+        reponse_json = _json_or_none(response)
 
-        if len(reponse_json) == 0 or installation_id not in reponse_json:
+        if not isinstance(reponse_json, dict) or not isinstance(
+            reponse_json.get(installation_id), dict
+        ):
             return ApiResponse(False, None, "No Rointe installation found.")
 
         return ApiResponse(True, reponse_json[installation_id], None)
@@ -276,9 +308,9 @@ class RointeAPI:
                 False, None, f"get_latest_firmware() returned {response.status_code}"
             )
 
-        data = response.json()
+        data = _json_or_none(response)
 
-        if len(data) == 0:
+        if not isinstance(data, dict) or len(data) == 0:
             return ApiResponse(False, None, "Global Settings is empty.")
 
         return ApiResponse(True, build_update_map(data), None)
@@ -306,15 +338,19 @@ class RointeAPI:
                 False, None, f"get_installations() returned {response.status_code}"
             )
 
-        reponse_json = response.json()
+        reponse_json = _json_or_none(response)
 
-        if len(reponse_json) == 0:
+        if not isinstance(reponse_json, dict) or len(reponse_json) == 0:
             return ApiResponse(False, None, "No Rointe installations found.")
 
         installations = {}
 
-        for key in reponse_json.keys():
-            installations[key] = reponse_json[key]["location"]
+        for key, installation in reponse_json.items():
+            if isinstance(installation, dict):
+                installations[key] = installation.get("location", key)
+
+        if not installations:
+            return ApiResponse(False, None, "No Rointe installations found.")
 
         return ApiResponse(True, installations, None)
 
@@ -342,13 +378,18 @@ class RointeAPI:
                 False, None, f"get_device() returned {response.status_code}"
             )
 
-        return ApiResponse(True, response.json(), None)
+        device_json = _json_or_none(response)
+
+        if not isinstance(device_json, dict):
+            return ApiResponse(False, None, f"Device {device_id} not found.")
+
+        return ApiResponse(True, device_json, None)
 
     def get_latest_energy_stats(self, device_id: str) -> ApiResponse:
         """Retrieve the latest energy consumption values."""
 
         result: ApiResponse
-        now = datetime.now()
+        now = datetime.now(self.time_zone)
 
         # Attempt to retrieve the latest value. If not found, go back one hour, up to
         # ENERGY_STATS_MAX_TRIES times.
@@ -399,17 +440,23 @@ class RointeAPI:
                 f"_retrieve_hour_energy_stats() returned {response.status_code}",
             )
 
-        response_json = response.json()
+        response_json = _json_or_none(response)
 
-        if not response_json or len(response_json) == 0:
+        if not isinstance(response_json, dict) or len(response_json) == 0:
             return ApiResponse(False, None, "No energy stats found.")
+
+        try:
+            kwh = float(response_json["kw_h"])
+            effective_power = float(response_json["effective_power"])
+        except (KeyError, TypeError, ValueError):
+            return ApiResponse(False, None, "Energy stats returned invalid data")
 
         data = EnergyConsumptionData(
             created=datetime.now(),
             start=target_date,
             end=target_date + timedelta(hours=1),
-            kwh=float(response_json["kw_h"]),
-            effective_power=float(response_json["effective_power"]),
+            kwh=kwh,
+            effective_power=effective_power,
         )
 
         return ApiResponse(True, data, None)
@@ -466,6 +513,8 @@ class RointeAPI:
                 "temp": device.ice_temp,
                 "status": "ice",
             }
+        else:
+            return ApiResponse(False, None, f"Unknown preset {preset_mode}")
 
         return self._send_patch_request(url, args, body)
 
@@ -510,7 +559,9 @@ class RointeAPI:
             return self._send_patch_request(url, args, body)
 
         elif hvac_mode == "auto":
-            current_mode: ScheduleMode = device.get_current_schedule_mode()
+            current_mode: ScheduleMode = device.get_current_schedule_mode(
+                self.time_zone
+            )
 
             # When changing modes we need to send the proper
             # temperature also.
