@@ -1,5 +1,12 @@
 # Changelog
 
+- V1.7.0
+  - No changes to the library code
+  - Added a test suite (pytest, with HTTP mocked) for the API client, the device model and the utilities
+  - Added a Makefile: `make check` runs the linters and tests, `make release` checks the version and changelog before uploading
+  - Added GitHub Actions CI running the checks and tests on Python 3.13 and 3.14
+  - The `tests` package is no longer included in the published package
+  - `requirements-dev.txt` lists only the tools used directly
 - V1.6.2
   - HTTP errors (for example 401) are now reported with their status code instead of "No response from API", including failed PATCH requests that used to have no error message
   - Every request now has a 15 second timeout, so a stalled connection no longer blocks the caller
