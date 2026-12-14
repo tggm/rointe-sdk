@@ -1,0 +1,10 @@
+{
+  "kind": "identitytoolkit#VerifyPasswordResponse",
+  "localId": "fake-local-id",
+  "email": "user@example.invalid",
+  "displayName": "",
+  "idToken": "fake-id-token",
+  "registered": true,
+  "refreshToken": "fake-refresh-token",
+  "expiresIn": "3600"
+}

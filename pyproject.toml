@@ -26,3 +26,6 @@ name = "rointe-sdk"
 version = "1.6.2"
 description = "Rointe SDK lib"
 authors = ["tggm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

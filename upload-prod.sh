@@ -1,4 +1,3 @@
 #!/bin/sh
-echo "Uploading...."
-
-python3 -m twine upload dist/rointe_sdk-1.6.1.tar.gz -r pypi --verbose
+# Runs all checks, builds, verifies the version and uploads to PyPI. See Makefile.
+exec make release

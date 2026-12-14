@@ -15,6 +15,10 @@ repos:
         language_version: python3.13
         additional_dependencies:
           - types-requests
+          # mypy runs in its own env; without these, pytest/responses
+          # decorators are untyped and fail disallow_untyped_decorators.
+          - pytest
+          - responses
 
   - repo: https://github.com/pycqa/flake8
     rev: 7.1.1

@@ -1,0 +1,10 @@
+{
+  "radiator": {
+    "v2": {
+      "end_user": {
+        "2_0_1": {"firmware_new_version": "2_0_2"},
+        "2_0_2": {}
+      }
+    }
+  }
+}
