@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, tzinfo
 from typing import Optional
 
 from rointesdk.utils import get_product_by_type_version
@@ -69,7 +69,7 @@ class RointeDevice:
     ) -> None:
         """Initialize the device from the rointe's json blob."""
         self.id = device_id
-        self.type = device_info["data"]["type"]
+        self.type = str.lower(device_info["data"]["type"])
         self.product_version = str.lower(device_info["data"]["product_version"])
         self.serialnumber = device_info["serialnumber"]
         self.update_data(device_info, energy_data, latest_fw)
@@ -132,16 +132,22 @@ class RointeDevice:
         self.latest_firmware_version = latest_fw
         self.hass_available = True
 
-    def get_current_schedule_mode(self) -> ScheduleMode:
+    def get_current_schedule_mode(
+        self, time_zone: Optional[tzinfo] = None
+    ) -> ScheduleMode:
         """Return the current schedule mode for the device.
 
-        Returns C for Comfort, E for Eco, O for no-schedule
+        The schedule is in the installation's local time: pass its time zone
+        (defaults to UTC). Returns C for Comfort, E for Eco, O for no-schedule.
         """
-        day_time = utils.now()
+        day_time = utils.now(time_zone)
         day_of_week = day_time.weekday()  # 0 is Monday
         hour_index = day_time.hour
 
-        current_mode = self.schedule[day_of_week][hour_index]
+        try:
+            current_mode = self.schedule[day_of_week][hour_index]
+        except (IndexError, TypeError):
+            return ScheduleMode.NONE
 
         if current_mode == "C":
             return ScheduleMode.COMFORT

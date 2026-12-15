@@ -27,14 +27,17 @@ def find_max_fw_version(data: Dict, device_class: str, product_version: str) -> 
         ):
             root = data[device_class][product_version]["end_user"]
 
+            max_entry: str | None = None
             max_version = None
 
             for entry in root:
-                ptr = version.parse(entry)
+                # Device firmware versions use underscores, e.g. 2_0_1.
+                ptr = version.parse(entry.replace("_", "."))
                 if max_version is None or ptr > max_version:
                     max_version = ptr
+                    max_entry = entry
 
-            return str(max_version)
+            return max_entry
 
     return None
 
@@ -67,7 +70,7 @@ def build_product_fw_map(product: RointeProduct, firmware_data: dict) -> Optiona
     if product.version not in root_node:
         return None
 
-    product_versions = root_node[product.version]["end_user"]
+    product_versions = root_node[product.version].get("end_user") or {}
 
     upgrade_map = {}
 

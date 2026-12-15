@@ -14,14 +14,14 @@ with open("README.md", encoding="utf-8") as fh:
 
 setup(
     name="rointe-sdk",
-    version="1.6.2",
+    version="1.7.0",
     author="tggm",
     description="Python SDK for rointeconnect.com",
     long_description=doc_long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/tggm/rointe-sdk",
     license="MIT",
-    packages=find_packages(),
+    packages=find_packages(exclude=["tests", "tests.*"]),
     include_package_data=True,
     install_requires=requirements(),
 )

@@ -1,0 +1,9 @@
+{
+  "access_token": "fake-new-id-token",
+  "expires_in": "3600",
+  "token_type": "Bearer",
+  "refresh_token": "fake-new-refresh-token",
+  "id_token": "fake-new-id-token",
+  "user_id": "fake-local-id",
+  "project_id": "000000000000"
+}

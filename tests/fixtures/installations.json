@@ -1,0 +1,30 @@
+{
+  "-Nfakeinstallation1": {
+    "location": "Home",
+    "userid": "fake-local-id",
+    "zones": {
+      "-Nfakezone1": {
+        "name": "Ground floor",
+        "devices": {"fake-device-1": true},
+        "zones": {
+          "-Nfakezone2": {
+            "name": "Kitchen",
+            "devices": {"fake-device-2": true}
+          }
+        }
+      },
+      "-Nfakezone3": {
+        "name": "First floor",
+        "devices": {"fake-device-3": true, "fake-device-4": true}
+      },
+      "-Nfakezone4": {
+        "name": "Empty zone"
+      }
+    }
+  },
+  "-Nfakeinstallation2": {
+    "location": "Beach house",
+    "userid": "fake-local-id",
+    "zones": {}
+  }
+}
