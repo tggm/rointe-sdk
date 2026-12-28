@@ -32,6 +32,20 @@ from .utils import build_update_map
 ApiResponse = namedtuple("ApiResponse", ["success", "data", "error_message"])
 
 
+# On/off settings set_device_setting accepts. User mode has set_device_user_mode.
+DEVICE_SETTINGS = frozenset(
+    {
+        "block_local",
+        "block_remote",
+        "ice_mode",
+        "windows_open_mode",
+    }
+)
+
+# Temperatures that must stay within the user mode range, and their attributes.
+USER_MODE_LIMITED_FIELDS = (("temp", "temp"), ("eco", "eco_temp"), ("comfort", "comfort_temp"))
+
+
 def _json_or_none(response: requests.Response) -> Any:
     """Return the decoded JSON body, or None when it is not valid JSON."""
     try:
@@ -517,6 +531,94 @@ class RointeAPI:
             return ApiResponse(False, None, f"Unknown preset {preset_mode}")
 
         return self._send_patch_request(url, args, body)
+
+    def set_device_preset_temp(
+        self, device: RointeDevice, preset: str, temp: float
+    ) -> ApiResponse:
+        """Set the temperature of the comfort or eco preset.
+
+        A device running that preset also gets the new target temperature.
+        """
+
+        if preset not in ("comfort", "eco"):
+            return ApiResponse(False, None, f"Unknown preset {preset}")
+
+        if not self._ensure_valid_auth():
+            return ApiResponse(False, None, "Invalid authentication.")
+
+        args = {"auth": self.auth_token}
+        body: Dict[str, Any] = {preset: temp}
+        if device.power and device.preset == preset:
+            body["temp"] = temp
+
+        url = "{}{}".format(
+            FIREBASE_DEFAULT_URL, FIREBASE_DEVICE_DATA_PATH_BY_ID.format(device.id)
+        )
+
+        return self._send_patch_request(url, args, body)
+
+    def set_device_setting(
+        self, device: RointeDevice, setting: str, value: bool | float
+    ) -> ApiResponse:
+        """Change one of the device settings in DEVICE_SETTINGS."""
+
+        if setting not in DEVICE_SETTINGS:
+            return ApiResponse(False, None, f"Unknown setting {setting}")
+
+        if not self._ensure_valid_auth():
+            return ApiResponse(False, None, "Invalid authentication.")
+
+        args = {"auth": self.auth_token}
+        url = "{}{}".format(
+            FIREBASE_DEFAULT_URL, FIREBASE_DEVICE_DATA_PATH_BY_ID.format(device.id)
+        )
+
+        return self._send_patch_request(url, args, {setting: value})
+
+    def set_device_user_mode(
+        self,
+        device: RointeDevice,
+        enabled: bool,
+        min_temp: float | None = None,
+        max_temp: float | None = None,
+    ) -> ApiResponse:
+        """Turn user mode on or off, optionally with new limits.
+
+        With user mode on, the device limits itself but leaves the target, eco and
+        comfort temperatures stored in the cloud as they were, so they are moved
+        into the range here, as the Rointe app does. On success, data holds the
+        fields that were sent.
+        """
+
+        if not self._ensure_valid_auth():
+            return ApiResponse(False, None, "Invalid authentication.")
+
+        low = device.um_min_temp if min_temp is None else min_temp
+        high = device.um_max_temp if max_temp is None else max_temp
+
+        body: Dict[str, Any] = {"user_mode": enabled}
+        if min_temp is not None:
+            body["um_min_temp"] = min_temp
+        if max_temp is not None:
+            body["um_max_temp"] = max_temp
+
+        if enabled:
+            for field, attribute in USER_MODE_LIMITED_FIELDS:
+                value = getattr(device, attribute)
+                limited = min(max(value, low), high)
+                if limited != value:
+                    body[field] = limited
+
+        url = "{}{}".format(
+            FIREBASE_DEFAULT_URL, FIREBASE_DEVICE_DATA_PATH_BY_ID.format(device.id)
+        )
+
+        # _send_patch_request adds the sync time to the body it gets.
+        result = self._send_patch_request(url, {"auth": self.auth_token}, dict(body))
+        if not result.success:
+            return result
+
+        return ApiResponse(True, body, None)
 
     def set_device_mode(
         self, device: RointeDevice, hvac_mode: str, temp: Optional[float] = None

@@ -37,6 +37,9 @@ class RointeDevice:
     temp_calc: float
     temp_probe: float
 
+    # Heating element state as reported by the device (0, 1, 2...), if present
+    status_warming: int | None
+
     # preset temperatures
     comfort_temp: float
     eco_temp: float
@@ -47,6 +50,14 @@ class RointeDevice:
     um_min_temp: float
     user_mode: bool
     ice_mode: bool
+
+    # Control panel locks, None when the device does not report them
+    block_local: bool | None
+    block_remote: bool | None
+
+    # Open window detection, None when the device does not report it
+    windows_open_mode: bool | None
+    windows_open_status: bool | None
 
     # Schedule
     schedule: list[str]
@@ -94,6 +105,9 @@ class RointeDevice:
         self.temp = float(data["temp"])
         self.temp_calc = float(data["temp_calc"])
         self.temp_probe = float(data["temp_probe"])
+        self.status_warming = (
+            int(data["status_warming"]) if "status_warming" in data else None
+        )
 
         self.comfort_temp = float(data["comfort"])
         self.eco_temp = float(data["eco"])
@@ -110,6 +124,20 @@ class RointeDevice:
             self.user_mode = False
 
         self.ice_mode = bool(data["ice_mode"])
+        self.block_local = (
+            bool(data["block_local"]) if "block_local" in data else None
+        )
+        self.block_remote = (
+            bool(data["block_remote"]) if "block_remote" in data else None
+        )
+        self.windows_open_mode = (
+            bool(data["windows_open_mode"]) if "windows_open_mode" in data else None
+        )
+        self.windows_open_status = (
+            bool(data["windows_open_status"])
+            if "windows_open_status" in data
+            else None
+        )
         self.schedule = data["schedule"]
         self.schedule_day = data.get("schedule_day", 0)
         self.schedule_hour = data.get("schedule_hour", 0)
