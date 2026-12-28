@@ -2,7 +2,8 @@
 
 - V1.8.0
   - Added `set_device_preset_temp` to change the comfort or eco temperature. A device running that preset also gets the new target temperature
-  - Added `set_device_setting` to change a setting: the control panel locks (`block_local`, `block_remote`), open window detection (`windows_open_mode`), anti-frost (`ice_mode`), user mode (`user_mode`) and its temperature limits (`um_min_temp`, `um_max_temp`)
+  - Added `set_device_setting` to change a setting: the control panel locks (`block_local`, `block_remote`), open window detection (`windows_open_mode`) and anti-frost (`ice_mode`)
+  - Added `set_device_user_mode` to turn user mode on or off, optionally with new limits. When it is on, the target, eco and comfort temperatures are moved into its range in the same update, as the Rointe app does: the device limits itself but leaves the stored values as they were
   - `RointeDevice.block_local` and `block_remote` hold the control panel locks (`None` when the device does not report them)
   - `RointeDevice.windows_open_mode` and `windows_open_status` hold open window detection and whether an open window is detected (`None` when the device does not report them). `set_device_setting` accepts `windows_open_mode`
   - `RointeDevice.status_warming` holds the device's heating element state (`None` when the device does not report it)

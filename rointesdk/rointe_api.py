@@ -32,18 +32,18 @@ from .utils import build_update_map
 ApiResponse = namedtuple("ApiResponse", ["success", "data", "error_message"])
 
 
-# Settings set_device_setting accepts: on/off flags and the user mode limits.
+# On/off settings set_device_setting accepts. User mode has set_device_user_mode.
 DEVICE_SETTINGS = frozenset(
     {
         "block_local",
         "block_remote",
         "ice_mode",
-        "user_mode",
-        "um_min_temp",
-        "um_max_temp",
         "windows_open_mode",
     }
 )
+
+# Temperatures that must stay within the user mode range, and their attributes.
+USER_MODE_LIMITED_FIELDS = (("temp", "temp"), ("eco", "eco_temp"), ("comfort", "comfort_temp"))
 
 
 def _json_or_none(response: requests.Response) -> Any:
@@ -574,6 +574,51 @@ class RointeAPI:
         )
 
         return self._send_patch_request(url, args, {setting: value})
+
+    def set_device_user_mode(
+        self,
+        device: RointeDevice,
+        enabled: bool,
+        min_temp: float | None = None,
+        max_temp: float | None = None,
+    ) -> ApiResponse:
+        """Turn user mode on or off, optionally with new limits.
+
+        With user mode on, the device limits itself but leaves the target, eco and
+        comfort temperatures stored in the cloud as they were, so they are moved
+        into the range here, as the Rointe app does. On success, data holds the
+        fields that were sent.
+        """
+
+        if not self._ensure_valid_auth():
+            return ApiResponse(False, None, "Invalid authentication.")
+
+        low = device.um_min_temp if min_temp is None else min_temp
+        high = device.um_max_temp if max_temp is None else max_temp
+
+        body: Dict[str, Any] = {"user_mode": enabled}
+        if min_temp is not None:
+            body["um_min_temp"] = min_temp
+        if max_temp is not None:
+            body["um_max_temp"] = max_temp
+
+        if enabled:
+            for field, attribute in USER_MODE_LIMITED_FIELDS:
+                value = getattr(device, attribute)
+                limited = min(max(value, low), high)
+                if limited != value:
+                    body[field] = limited
+
+        url = "{}{}".format(
+            FIREBASE_DEFAULT_URL, FIREBASE_DEVICE_DATA_PATH_BY_ID.format(device.id)
+        )
+
+        # _send_patch_request adds the sync time to the body it gets.
+        result = self._send_patch_request(url, {"auth": self.auth_token}, dict(body))
+        if not result.success:
+            return result
+
+        return ApiResponse(True, body, None)
 
     def set_device_mode(
         self, device: RointeDevice, hvac_mode: str, temp: Optional[float] = None
