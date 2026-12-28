@@ -704,6 +704,7 @@ def test_set_device_preset_temp_unknown(
         pytest.param("user_mode", True, id="user_mode"),
         pytest.param("um_min_temp", 14.5, id="um_min_temp"),
         pytest.param("um_max_temp", 23, id="um_max_temp"),
+        pytest.param("windows_open_mode", True, id="windows_open_mode"),
     ],
 )
 def test_set_device_setting(

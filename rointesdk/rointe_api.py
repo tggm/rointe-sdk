@@ -41,6 +41,7 @@ DEVICE_SETTINGS = frozenset(
         "user_mode",
         "um_min_temp",
         "um_max_temp",
+        "windows_open_mode",
     }
 )
 

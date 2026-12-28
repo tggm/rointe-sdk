@@ -594,21 +594,27 @@ def test_status_warming_missing(energy_data: EnergyConsumptionData) -> None:
     assert build_device(payload, energy_data).status_warming is None
 
 
-@pytest.mark.parametrize("field", ["block_local", "block_remote"])
+@pytest.mark.parametrize(
+    "field",
+    ["block_local", "block_remote", "windows_open_mode", "windows_open_status"],
+)
 @pytest.mark.parametrize("value", [True, False])
 def test_panel_locks(
     energy_data: EnergyConsumptionData, field: str, value: bool
 ) -> None:
-    """Panel locks are read as booleans."""
+    """Panel locks and open window fields are read as booleans."""
     payload = load_fixture("device_1_data.json")
     payload["data"][field] = value
 
     assert getattr(build_device(payload, energy_data), field) is value
 
 
-@pytest.mark.parametrize("field", ["block_local", "block_remote"])
+@pytest.mark.parametrize(
+    "field",
+    ["block_local", "block_remote", "windows_open_mode", "windows_open_status"],
+)
 def test_panel_locks_missing(energy_data: EnergyConsumptionData, field: str) -> None:
-    """Devices that don't report a panel lock have None."""
+    """Devices that don't report one of these fields have None."""
     payload = load_fixture("device_1_data.json")
     payload["data"].pop(field, None)
 

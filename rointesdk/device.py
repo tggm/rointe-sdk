@@ -55,6 +55,10 @@ class RointeDevice:
     block_local: bool | None
     block_remote: bool | None
 
+    # Open window detection, None when the device does not report it
+    windows_open_mode: bool | None
+    windows_open_status: bool | None
+
     # Schedule
     schedule: list[str]
     schedule_day: int
@@ -125,6 +129,14 @@ class RointeDevice:
         )
         self.block_remote = (
             bool(data["block_remote"]) if "block_remote" in data else None
+        )
+        self.windows_open_mode = (
+            bool(data["windows_open_mode"]) if "windows_open_mode" in data else None
+        )
+        self.windows_open_status = (
+            bool(data["windows_open_status"])
+            if "windows_open_status" in data
+            else None
         )
         self.schedule = data["schedule"]
         self.schedule_day = data.get("schedule_day", 0)

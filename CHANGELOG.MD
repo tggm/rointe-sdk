@@ -2,8 +2,9 @@
 
 - V1.8.0
   - Added `set_device_preset_temp` to change the comfort or eco temperature. A device running that preset also gets the new target temperature
-  - Added `set_device_setting` to change a setting: the control panel locks (`block_local`, `block_remote`), anti-frost (`ice_mode`), user mode (`user_mode`) and its temperature limits (`um_min_temp`, `um_max_temp`)
+  - Added `set_device_setting` to change a setting: the control panel locks (`block_local`, `block_remote`), open window detection (`windows_open_mode`), anti-frost (`ice_mode`), user mode (`user_mode`) and its temperature limits (`um_min_temp`, `um_max_temp`)
   - `RointeDevice.block_local` and `block_remote` hold the control panel locks (`None` when the device does not report them)
+  - `RointeDevice.windows_open_mode` and `windows_open_status` hold open window detection and whether an open window is detected (`None` when the device does not report them). `set_device_setting` accepts `windows_open_mode`
   - `RointeDevice.status_warming` holds the device's heating element state (`None` when the device does not report it)
 - V1.7.0
   - `RointeAPI` takes an optional `time_zone`. Auto mode picks the comfort/eco slot of the schedule at the local hour of that time zone (before, it always used UTC, which was off by 1–2 hours outside UTC), and hourly energy records are looked up in the same time zone. Without it, behaviour is unchanged
