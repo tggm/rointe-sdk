@@ -37,6 +37,9 @@ class RointeDevice:
     temp_calc: float
     temp_probe: float
 
+    # Heating element state as reported by the device (0, 1, 2...), if present
+    status_warming: int | None
+
     # preset temperatures
     comfort_temp: float
     eco_temp: float
@@ -94,6 +97,9 @@ class RointeDevice:
         self.temp = float(data["temp"])
         self.temp_calc = float(data["temp_calc"])
         self.temp_probe = float(data["temp_probe"])
+        self.status_warming = (
+            int(data["status_warming"]) if "status_warming" in data else None
+        )
 
         self.comfort_temp = float(data["comfort"])
         self.eco_temp = float(data["eco"])

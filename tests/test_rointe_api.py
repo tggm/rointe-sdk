@@ -628,6 +628,74 @@ def test_set_device_preset_unknown(
 
 
 @pytest.mark.parametrize(
+    ("overrides", "preset", "expected_body"),
+    [
+        pytest.param(
+            {"power": True, "status": "none"},
+            "comfort",
+            {"comfort": 22.5},
+            id="comfort_not_running",
+        ),
+        pytest.param(
+            {"power": True, "status": "comfort"},
+            "comfort",
+            {"comfort": 22.5, "temp": 22.5},
+            id="comfort_running",
+        ),
+        pytest.param(
+            {"power": True, "status": "eco"},
+            "eco",
+            {"eco": 22.5, "temp": 22.5},
+            id="eco_running",
+        ),
+        pytest.param(
+            {"power": True, "status": "comfort"},
+            "eco",
+            {"eco": 22.5},
+            id="eco_while_comfort",
+        ),
+        pytest.param(
+            {"power": False, "status": "comfort"},
+            "comfort",
+            {"comfort": 22.5},
+            id="comfort_off",
+        ),
+    ],
+)
+def test_set_device_preset_temp(
+    api: RointeAPI,
+    mock_api: responses.RequestsMock,
+    device_1_data: dict[str, Any],
+    overrides: dict[str, Any],
+    preset: str,
+    expected_body: dict[str, Any],
+) -> None:
+    """The preset temperature is sent, and the target too when the preset runs."""
+    device_1_data["data"].update(overrides)
+    mock_api.patch(DEVICE_DATA_URL, json={}, match=[AUTH_QUERY])
+
+    result = api.set_device_preset_temp(make_device(device_1_data), preset, 22.5)
+
+    assert result == ApiResponse(True, None, None)
+    assert sent_bodies(mock_api) == [
+        {**expected_body, "last_sync_datetime_app": NOW_MS}
+    ]
+
+
+def test_set_device_preset_temp_unknown(
+    api: RointeAPI, mock_api: responses.RequestsMock, device_1_data: dict[str, Any]
+) -> None:
+    """Only comfort and eco temperatures can be set."""
+    mock_api.patch(DEVICE_DATA_URL, json={})
+    mock_api.assert_all_requests_are_fired = False
+
+    result = api.set_device_preset_temp(make_device(device_1_data), "ice", 8)
+
+    assert result == ApiResponse(False, None, "Unknown preset ice")
+    assert len(mock_api.calls) == 0
+
+
+@pytest.mark.parametrize(
     ("overrides", "hvac_mode", "temp", "expected_bodies"),
     [
         pytest.param(
@@ -743,6 +811,11 @@ def test_set_device_mode_invalid(
     [
         pytest.param(lambda a, d: a.set_device_temp(d, 22), 401, id="temp"),
         pytest.param(lambda a, d: a.set_device_preset(d, "eco"), 403, id="preset"),
+        pytest.param(
+            lambda a, d: a.set_device_preset_temp(d, "comfort", 22),
+            401,
+            id="preset_temp",
+        ),
         pytest.param(lambda a, d: a.set_device_mode(d, "off"), 401, id="mode_off"),
         pytest.param(lambda a, d: a.set_device_mode(d, "heat"), 500, id="mode_heat"),
         pytest.param(lambda a, d: a.set_device_mode(d, "auto"), 401, id="mode_auto"),

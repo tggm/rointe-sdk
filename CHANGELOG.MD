@@ -1,5 +1,8 @@
 # Changelog
 
+- V1.8.0
+  - Added `set_device_preset_temp` to change the comfort or eco temperature. A device running that preset also gets the new target temperature
+  - `RointeDevice.status_warming` holds the device's heating element state (`None` when the device does not report it)
 - V1.7.0
   - `RointeAPI` takes an optional `time_zone`. Auto mode picks the comfort/eco slot of the schedule at the local hour of that time zone (before, it always used UTC, which was off by 1–2 hours outside UTC), and hourly energy records are looked up in the same time zone. Without it, behaviour is unchanged
   - `get_current_schedule_mode` takes an optional time zone, and returns no schedule mode instead of failing when the schedule is incomplete

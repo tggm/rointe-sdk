@@ -566,3 +566,29 @@ def test_schedule_uses_given_time_zone(
 
     mock_datetime.now.assert_called_once_with(madrid)
     assert mode is expected
+
+
+@pytest.mark.parametrize(
+    ("payload_value", "expected"),
+    [
+        pytest.param(0, 0, id="idle"),
+        pytest.param(1, 1, id="warming"),
+        pytest.param("2", 2, id="string"),
+    ],
+)
+def test_status_warming(
+    energy_data: EnergyConsumptionData, payload_value: Any, expected: int
+) -> None:
+    """status_warming is read as an integer."""
+    payload = load_fixture("device_1_data.json")
+    payload["data"]["status_warming"] = payload_value
+
+    assert build_device(payload, energy_data).status_warming == expected
+
+
+def test_status_warming_missing(energy_data: EnergyConsumptionData) -> None:
+    """Devices that don't report status_warming have None."""
+    payload = load_fixture("device_1_data.json")
+    payload["data"].pop("status_warming", None)
+
+    assert build_device(payload, energy_data).status_warming is None

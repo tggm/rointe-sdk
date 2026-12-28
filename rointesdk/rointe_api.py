@@ -518,6 +518,31 @@ class RointeAPI:
 
         return self._send_patch_request(url, args, body)
 
+    def set_device_preset_temp(
+        self, device: RointeDevice, preset: str, temp: float
+    ) -> ApiResponse:
+        """Set the temperature of the comfort or eco preset.
+
+        A device running that preset also gets the new target temperature.
+        """
+
+        if preset not in ("comfort", "eco"):
+            return ApiResponse(False, None, f"Unknown preset {preset}")
+
+        if not self._ensure_valid_auth():
+            return ApiResponse(False, None, "Invalid authentication.")
+
+        args = {"auth": self.auth_token}
+        body: Dict[str, Any] = {preset: temp}
+        if device.power and device.preset == preset:
+            body["temp"] = temp
+
+        url = "{}{}".format(
+            FIREBASE_DEFAULT_URL, FIREBASE_DEVICE_DATA_PATH_BY_ID.format(device.id)
+        )
+
+        return self._send_patch_request(url, args, body)
+
     def set_device_mode(
         self, device: RointeDevice, hvac_mode: str, temp: Optional[float] = None
     ) -> ApiResponse:
