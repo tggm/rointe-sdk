@@ -32,6 +32,19 @@ from .utils import build_update_map
 ApiResponse = namedtuple("ApiResponse", ["success", "data", "error_message"])
 
 
+# Settings set_device_setting accepts: on/off flags and the user mode limits.
+DEVICE_SETTINGS = frozenset(
+    {
+        "block_local",
+        "block_remote",
+        "ice_mode",
+        "user_mode",
+        "um_min_temp",
+        "um_max_temp",
+    }
+)
+
+
 def _json_or_none(response: requests.Response) -> Any:
     """Return the decoded JSON body, or None when it is not valid JSON."""
     try:
@@ -542,6 +555,24 @@ class RointeAPI:
         )
 
         return self._send_patch_request(url, args, body)
+
+    def set_device_setting(
+        self, device: RointeDevice, setting: str, value: bool | float
+    ) -> ApiResponse:
+        """Change one of the device settings in DEVICE_SETTINGS."""
+
+        if setting not in DEVICE_SETTINGS:
+            return ApiResponse(False, None, f"Unknown setting {setting}")
+
+        if not self._ensure_valid_auth():
+            return ApiResponse(False, None, "Invalid authentication.")
+
+        args = {"auth": self.auth_token}
+        url = "{}{}".format(
+            FIREBASE_DEFAULT_URL, FIREBASE_DEVICE_DATA_PATH_BY_ID.format(device.id)
+        )
+
+        return self._send_patch_request(url, args, {setting: value})
 
     def set_device_mode(
         self, device: RointeDevice, hvac_mode: str, temp: Optional[float] = None

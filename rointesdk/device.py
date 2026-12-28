@@ -51,6 +51,10 @@ class RointeDevice:
     user_mode: bool
     ice_mode: bool
 
+    # Control panel locks, None when the device does not report them
+    block_local: bool | None
+    block_remote: bool | None
+
     # Schedule
     schedule: list[str]
     schedule_day: int
@@ -116,6 +120,12 @@ class RointeDevice:
             self.user_mode = False
 
         self.ice_mode = bool(data["ice_mode"])
+        self.block_local = (
+            bool(data["block_local"]) if "block_local" in data else None
+        )
+        self.block_remote = (
+            bool(data["block_remote"]) if "block_remote" in data else None
+        )
         self.schedule = data["schedule"]
         self.schedule_day = data.get("schedule_day", 0)
         self.schedule_hour = data.get("schedule_hour", 0)
