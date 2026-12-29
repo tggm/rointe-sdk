@@ -59,6 +59,17 @@ class RointeDevice:
     windows_open_mode: bool | None
     windows_open_status: bool | None
 
+    # Error flags, None when the device does not report them
+    error_heating: bool | None
+    error_low_wifi: bool | None
+    error_temperature_probe: bool | None
+
+    # Display brightness (0-10) in standby and in use, and its color as #rrggbb.
+    # None when the device does not report them
+    backlight: int | None
+    backlight_on: int | None
+    color: str | None
+
     # Schedule
     schedule: list[str]
     schedule_day: int
@@ -138,6 +149,22 @@ class RointeDevice:
             if "windows_open_status" in data
             else None
         )
+        self.error_heating = (
+            bool(data["error_heating"]) if "error_heating" in data else None
+        )
+        self.error_low_wifi = (
+            bool(data["error_low_wifi"]) if "error_low_wifi" in data else None
+        )
+        self.error_temperature_probe = (
+            bool(data["error_temperature_probe"])
+            if "error_temperature_probe" in data
+            else None
+        )
+        self.backlight = int(data["backlight"]) if "backlight" in data else None
+        self.backlight_on = (
+            int(data["backlight_on"]) if "backlight_on" in data else None
+        )
+        self.color = data.get("color")
         self.schedule = data["schedule"]
         self.schedule_day = data.get("schedule_day", 0)
         self.schedule_hour = data.get("schedule_hour", 0)
