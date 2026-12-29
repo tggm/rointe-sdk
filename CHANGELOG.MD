@@ -1,7 +1,9 @@
 # Changelog
 
-- Unreleased
+- V1.9.0
   - Discover Rointe Lite installations when Connect returns none. Thanks to @LeGmask for identifying the Lite path in #8.
+  - `RointeDevice.error_heating`, `error_low_wifi` and `error_temperature_probe` hold the device's error flags (`None` when the device does not report them)
+  - `RointeDevice.backlight`, `backlight_on` and `color` hold the display's standby brightness, brightness in use and color (`None` when the device does not report them). `set_device_setting` accepts all three
 - V1.8.0
   - Added `set_device_preset_temp` to change the comfort or eco temperature. A device running that preset also gets the new target temperature
   - Added `set_device_setting` to change a setting: the control panel locks (`block_local`, `block_remote`), open window detection (`windows_open_mode`) and anti-frost (`ice_mode`)

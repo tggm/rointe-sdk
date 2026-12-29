@@ -33,11 +33,14 @@ from .utils import build_update_map
 ApiResponse = namedtuple("ApiResponse", ["success", "data", "error_message"])
 
 
-# On/off settings set_device_setting accepts. User mode has set_device_user_mode.
+# Settings set_device_setting accepts. User mode has set_device_user_mode.
 DEVICE_SETTINGS = frozenset(
     {
+        "backlight",
+        "backlight_on",
         "block_local",
         "block_remote",
+        "color",
         "ice_mode",
         "windows_open_mode",
     }
@@ -570,7 +573,7 @@ class RointeAPI:
         return self._send_patch_request(url, args, body)
 
     def set_device_setting(
-        self, device: RointeDevice, setting: str, value: bool | float
+        self, device: RointeDevice, setting: str, value: bool | float | str
     ) -> ApiResponse:
         """Change one of the device settings in DEVICE_SETTINGS."""
 

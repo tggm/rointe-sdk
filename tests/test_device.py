@@ -619,3 +619,26 @@ def test_panel_locks_missing(energy_data: EnergyConsumptionData, field: str) -> 
     payload["data"].pop(field, None)
 
     assert getattr(build_device(payload, energy_data), field) is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        pytest.param("error_heating", True, id="error_heating"),
+        pytest.param("error_low_wifi", False, id="error_low_wifi"),
+        pytest.param("error_temperature_probe", True, id="error_temperature_probe"),
+        pytest.param("backlight", 0, id="backlight"),
+        pytest.param("backlight_on", 10, id="backlight_on"),
+        pytest.param("color", "#ffa600", id="color"),
+    ],
+)
+def test_errors_and_display(
+    energy_data: EnergyConsumptionData, field: str, value: bool | int | str
+) -> None:
+    """Error flags and display fields are read, or None when not reported."""
+    payload = load_fixture("device_1_data.json")
+    payload["data"][field] = value
+    assert getattr(build_device(payload, energy_data), field) == value
+
+    del payload["data"][field]
+    assert getattr(build_device(payload, energy_data), field) is None

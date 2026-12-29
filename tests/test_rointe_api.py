@@ -780,6 +780,9 @@ def test_set_device_preset_temp_unknown(
         pytest.param("block_remote", False, id="block_remote"),
         pytest.param("ice_mode", True, id="ice_mode"),
         pytest.param("windows_open_mode", True, id="windows_open_mode"),
+        pytest.param("backlight", 0, id="backlight"),
+        pytest.param("backlight_on", 10, id="backlight_on"),
+        pytest.param("color", "#ffa600", id="color"),
     ],
 )
 def test_set_device_setting(
@@ -787,7 +790,7 @@ def test_set_device_setting(
     mock_api: responses.RequestsMock,
     device_1_data: dict[str, Any],
     setting: str,
-    value: bool | float,
+    value: bool | float | str,
 ) -> None:
     """A setting is sent on its own."""
     mock_api.patch(DEVICE_DATA_URL, json={}, match=[AUTH_QUERY])
