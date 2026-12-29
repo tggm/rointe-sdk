@@ -14,6 +14,9 @@
 pip install rointe-sdk
 ```
 
+The SDK checks Rointe Connect for installations first. If there are none,
+it checks Rointe Lite automatically. Both use the same `RointeAPI` constructor.
+
 ## Supported devices
 
 Currently supported devices include:
