@@ -50,6 +50,7 @@ DEVICE_ID = "fake-device-1"
 LOGIN_URL = f"{AUTH_HOST}{AUTH_VERIFY_URL}"
 ACCT_INFO_URL = f"{AUTH_HOST}{AUTH_ACCT_INFO_URL}"
 INSTALLATIONS_URL = f"{FIREBASE_DEFAULT_URL}{FIREBASE_INSTALLATIONS_PATH}"
+LITE_INSTALLATIONS_URL = f"{FIREBASE_DEFAULT_URL}/installations3.json"
 GLOBAL_SETTINGS_URL = f"{FIREBASE_DEFAULT_URL}{FIREBASE_GLOBAL_SETTINGS_PATH}"
 DEVICE_URL = f"{FIREBASE_DEFAULT_URL}{FIREBASE_DEVICES_PATH_BY_ID.format(DEVICE_ID)}"
 DEVICE_DATA_URL = (
@@ -335,15 +336,97 @@ def test_get_installations_success(
         {"-Nfakeinstallation1": "Home", "-Nfakeinstallation2": "Beach house"},
         None,
     )
+    assert len(mock_api.calls) == 1
+
+
+@pytest.mark.parametrize("empty", [{"json": {}}, NULL_BODY], ids=["empty", "null"])
+def test_lite_installations(
+    api: RointeAPI,
+    mock_api: responses.RequestsMock,
+    empty: dict[str, Any],
+    device_1_data: dict[str, Any],
+) -> None:
+    """A Lite lookup reuses the discovered path and reads fresh zone data."""
+    mock_api.get(INSTALLATIONS_URL, match=[INSTALLATIONS_QUERY], **empty)
+    mock_api.get(
+        LITE_INSTALLATIONS_URL,
+        json={"-Nfakeinstallation1": {"location": "Home"}},
+        match=[INSTALLATIONS_QUERY],
+    )
+    mock_api.get(
+        LITE_INSTALLATIONS_URL,
+        json=load_fixture("installations.json"),
+        match=[INSTALLATIONS_QUERY],
+    )
+
+    assert api.get_installations() == ApiResponse(
+        True, {"-Nfakeinstallation1": "Home"}, None
+    )
+    assert api.get_installation_devices("-Nfakeinstallation1") == ApiResponse(
+        True, [DEVICE_ID, "fake-device-2", "fake-device-3", "fake-device-4"], None
+    )
+    assert len(mock_api.calls) == 3
+
+    # Only the installations path changes for Lite.
+    mock_api.get(DEVICE_URL, json=device_1_data, match=[AUTH_QUERY])
+    mock_api.get(
+        energy_url(NOW), json=load_fixture("energy_hour.json"), match=[AUTH_QUERY]
+    )
+    mock_api.get(
+        GLOBAL_SETTINGS_URL, json=load_fixture("global_settings.json"), match=[AUTH_QUERY]
+    )
+    assert api.get_device(DEVICE_ID).data == device_1_data
+    assert api.get_latest_energy_stats(DEVICE_ID).success
+    assert api.get_latest_firmware().success
+
+
+def test_lite_installation_by_id_without_listing(
+    api: RointeAPI, mock_api: responses.RequestsMock
+) -> None:
+    """An integration can restore a Lite installation by ID after a restart."""
+    mock_api.get(INSTALLATIONS_URL, match=[INSTALLATIONS_QUERY], **NULL_BODY)
+    installations = load_fixture("installations.json")
+    mock_api.get(
+        LITE_INSTALLATIONS_URL, json=installations, match=[INSTALLATIONS_QUERY]
+    )
+    assert api.get_installation_by_id("-Nfakeinstallation1") == ApiResponse(
+        True, installations["-Nfakeinstallation1"], None
+    )
+
+
+def test_lite_installations_error(
+    api: RointeAPI, mock_api: responses.RequestsMock
+) -> None:
+    """An error on the fallback path should not look like an empty account."""
+    mock_api.get(INSTALLATIONS_URL, json={})
+    mock_api.get(LITE_INSTALLATIONS_URL, status=503)
+    assert api.get_installations() == ApiResponse(
+        False, None, "get_installations() returned 503"
+    )
+
+
+@pytest.mark.parametrize("empty", [{"json": {}}, NULL_BODY], ids=["empty", "null"])
+def test_both_installation_paths_empty(
+    api: RointeAPI, mock_api: responses.RequestsMock, empty: dict[str, Any]
+) -> None:
+    """Both entry points keep their original errors when neither app has data."""
+    mock_api.get(INSTALLATIONS_URL, match=[INSTALLATIONS_QUERY], **empty)
+    mock_api.get(LITE_INSTALLATIONS_URL, match=[INSTALLATIONS_QUERY], **empty)
+    assert api.get_installations() == ApiResponse(
+        False, None, "No Rointe installations found."
+    )
+    assert api.get_installation_devices("-Nfakeinstallation1") == ApiResponse(
+        False, None, "No Rointe installation found."
+    )
+    assert len(mock_api.calls) == 4
 
 
 @pytest.mark.parametrize(
     ("response_kwargs", "expected_error"),
     [
         pytest.param(
-            {"json": {}}, "No Rointe installations found.", id="empty"
+            {"body": "not json"}, "No Rointe installations found.", id="invalid_json"
         ),
-        pytest.param(NULL_BODY, "No Rointe installations found.", id="null"),
         pytest.param(
             {"json": {"-Nfake": "not an installation"}},
             "No Rointe installations found.",
@@ -367,10 +450,11 @@ def test_get_installations_failure(
     response_kwargs: dict[str, Any],
     expected_error: str,
 ) -> None:
-    """Empty, failed or unreachable installation queries return an error."""
+    """Do not retry malformed responses, HTTP errors or network failures on Lite."""
     mock_api.get(INSTALLATIONS_URL, **response_kwargs)
 
     assert api.get_installations() == ApiResponse(False, None, expected_error)
+    assert len(mock_api.calls) == 1
 
 
 @pytest.mark.parametrize(
@@ -405,12 +489,6 @@ def test_get_installation_devices_success(
 @pytest.mark.parametrize(
     ("installation_id", "response_kwargs", "expected_error"),
     [
-        pytest.param(
-            "-Nfakeinstallation1",
-            {"json": {}},
-            "No Rointe installation found.",
-            id="empty",
-        ),
         pytest.param(
             "-Nunknown",
             {"json": load_fixture("installations.json")},

@@ -1,5 +1,7 @@
 # Changelog
 
+- Unreleased
+  - Discover Rointe Lite installations when Connect returns none. Thanks to @LeGmask for identifying the Lite path in #8.
 - V1.8.0
   - Added `set_device_preset_temp` to change the comfort or eco temperature. A device running that preset also gets the new target temperature
   - Added `set_device_setting` to change a setting: the control panel locks (`block_local`, `block_remote`), open window detection (`windows_open_mode`) and anti-frost (`ice_mode`)

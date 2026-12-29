@@ -25,6 +25,7 @@ from .settings import (
     FIREBASE_DEVICES_PATH_BY_ID,
     FIREBASE_GLOBAL_SETTINGS_PATH,
     FIREBASE_INSTALLATIONS_PATH,
+    FIREBASE_LITE_INSTALLATIONS_PATH,
     REQUEST_TIMEOUT_SECONDS,
 )
 from .utils import build_update_map
@@ -75,6 +76,7 @@ class RointeAPI:
         self.auth_token: Optional[str] = None
         self.auth_token_expire_date: Optional[datetime] = None
         self.local_id: Optional[str] = None
+        self._installation_paths: dict[str, str] = {}
 
     def initialize_authentication(self) -> ApiResponse:
         """
@@ -93,6 +95,7 @@ class RointeAPI:
         self.refresh_token = login_data.data["refresh_token"]
         self.auth_token_expire_date = login_data.data["expires"]
         self.local_id = login_data.data["local_id"]
+        self._installation_paths.clear()
 
         self._clean_credentials()
 
@@ -272,6 +275,18 @@ class RointeAPI:
 
     def get_installation_by_id(self, installation_id: str) -> ApiResponse:
         """Retrieve a specific installation by ID."""
+        response = self._query_installations(installation_id)
+        if not response.success:
+            return response
+
+        installation = response.data.get(installation_id)
+        if not isinstance(installation, dict):
+            return ApiResponse(False, None, "No Rointe installation found.")
+
+        return ApiResponse(True, installation, None)
+
+    def _query_installations(self, installation_id: Optional[str] = None) -> ApiResponse:
+        """Try Connect first unless this installation was found in Lite."""
 
         if not self._ensure_valid_auth():
             return ApiResponse(False, None, "Invalid authentication.")
@@ -282,26 +297,44 @@ class RointeAPI:
             "equalTo": f'"{self.local_id}"',
         }
 
-        url = f"{FIREBASE_DEFAULT_URL}{FIREBASE_INSTALLATIONS_PATH}"
-
-        try:
-            response = requests.get(url, params=args, timeout=REQUEST_TIMEOUT_SECONDS)
-        except RequestException as e:
-            return ApiResponse(False, None, f"Network error {e}")
-
-        if response.status_code != 200:
-            return ApiResponse(
-                False, None, f"get_installation_by_id() returned {response.status_code}"
-            )
-
-        reponse_json = _json_or_none(response)
-
-        if not isinstance(reponse_json, dict) or not isinstance(
-            reponse_json.get(installation_id), dict
+        paths = [FIREBASE_INSTALLATIONS_PATH, FIREBASE_LITE_INSTALLATIONS_PATH]
+        if (
+            installation_id is not None
+            and self._installation_paths.get(installation_id) == FIREBASE_LITE_INSTALLATIONS_PATH
         ):
-            return ApiResponse(False, None, "No Rointe installation found.")
+            paths.reverse()
 
-        return ApiResponse(True, reponse_json[installation_id], None)
+        for path in paths:
+            url = f"{FIREBASE_DEFAULT_URL}{path}"
+            try:
+                response = requests.get(url, params=args, timeout=REQUEST_TIMEOUT_SECONDS)
+            except RequestException as e:
+                return ApiResponse(False, None, f"Network error {e}")
+
+            if response.status_code != 200:
+                method = (
+                    "get_installation_by_id" if installation_id is not None else "get_installations"
+                )
+                return ApiResponse(
+                    False, None, f"{method}() returned {response.status_code}"
+                )
+
+            # Only an empty Firebase result warrants trying the other app.
+            try:
+                data = response.json()
+            except ValueError:
+                break
+            if data is None or data == {}:
+                continue
+            if not isinstance(data, dict):
+                break
+
+            for key, installation in data.items():
+                if isinstance(installation, dict):
+                    self._installation_paths[key] = path
+            return ApiResponse(True, data, None)
+
+        return ApiResponse(True, {}, None)
 
     def get_latest_firmware(self) -> ApiResponse:
         """Retrieves the latest firmware available for each device type"""
@@ -332,34 +365,13 @@ class RointeAPI:
     def get_installations(self) -> ApiResponse:
         """Retrieve the client's installations."""
 
-        if not self._ensure_valid_auth():
-            return ApiResponse(False, None, "Invalid authentication.")
-
-        args = {
-            "auth": self.auth_token,
-            "orderBy": '"userid"',
-            "equalTo": f'"{self.local_id}"',
-        }
-        url = f"{FIREBASE_DEFAULT_URL}{FIREBASE_INSTALLATIONS_PATH}"
-
-        try:
-            response = requests.get(url, params=args, timeout=REQUEST_TIMEOUT_SECONDS)
-        except RequestException as e:
-            return ApiResponse(False, None, f"Network error {e}")
-
-        if response.status_code != 200:
-            return ApiResponse(
-                False, None, f"get_installations() returned {response.status_code}"
-            )
-
-        reponse_json = _json_or_none(response)
-
-        if not isinstance(reponse_json, dict) or len(reponse_json) == 0:
-            return ApiResponse(False, None, "No Rointe installations found.")
+        response = self._query_installations()
+        if not response.success:
+            return response
 
         installations = {}
 
-        for key, installation in reponse_json.items():
+        for key, installation in response.data.items():
             if isinstance(installation, dict):
                 installations[key] = installation.get("location", key)
 
