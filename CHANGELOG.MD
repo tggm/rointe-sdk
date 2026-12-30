@@ -1,5 +1,7 @@
 # Changelog
 
+- V1.10.0
+  - `RointeDevice.buzzer` holds whether the control panel makes sounds (`None` when the device does not report it). `set_device_setting` accepts `buzzer`
 - V1.9.0
   - Discover Rointe Lite installations when Connect returns none. Thanks to @LeGmask for identifying the Lite path in #8.
   - `RointeDevice.error_heating`, `error_low_wifi` and `error_temperature_probe` hold the device's error flags (`None` when the device does not report them)

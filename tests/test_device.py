@@ -630,6 +630,7 @@ def test_panel_locks_missing(energy_data: EnergyConsumptionData, field: str) -> 
         pytest.param("backlight", 0, id="backlight"),
         pytest.param("backlight_on", 10, id="backlight_on"),
         pytest.param("color", "#ffa600", id="color"),
+        pytest.param("buzzer", True, id="buzzer"),
     ],
 )
 def test_errors_and_display(

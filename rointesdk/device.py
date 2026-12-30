@@ -70,6 +70,9 @@ class RointeDevice:
     backlight_on: int | None
     color: str | None
 
+    # Control panel sound, None when the device does not report it
+    buzzer: bool | None
+
     # Schedule
     schedule: list[str]
     schedule_day: int
@@ -165,6 +168,7 @@ class RointeDevice:
             int(data["backlight_on"]) if "backlight_on" in data else None
         )
         self.color = data.get("color")
+        self.buzzer = bool(data["buzzer"]) if "buzzer" in data else None
         self.schedule = data["schedule"]
         self.schedule_day = data.get("schedule_day", 0)
         self.schedule_hour = data.get("schedule_hour", 0)
