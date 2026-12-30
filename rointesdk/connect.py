@@ -38,6 +38,7 @@ class ConnectClient(RointeClient):
             "backlight_on",
             "block_local",
             "block_remote",
+            "buzzer",
             "color",
             "ice_mode",
             "user_mode",
