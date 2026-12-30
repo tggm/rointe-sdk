@@ -1,4 +1,96 @@
 # Changelog
 
+- V2.0.0b1
+  - Support for Rointe Nexa accounts. **Not tested with a real account yet**: written from what the community published (thanks to @DannyAMiles, JYewman, ermitovski, Atmaybury-25 and alemuro) and tested with simulated answers. Energy is not available, and only the panel lock and open window detection can be changed besides the temperatures, mode and presets
+  - **Breaking:** the SDK is now async and uses aiohttp. `RointeAPI` is replaced by `create_client(platform, session, username, password, time_zone)`, which returns a client with the same methods for Rointe Connect (and Lite) and for Rointe Nexa
+  - **Breaking:** methods return their result and raise a `RointeError` when they fail, instead of returning an `ApiResponse`. `RointeAuthError` means the credentials are wrong, `RointeConnectionError` that Rointe can't be reached, and `RointeResponseError` anything else
+  - **Breaking:** `initialize_authentication` is now `login`, `get_installations` returns an empty dict when there are none, `get_latest_energy_stats` returns `None` when there is no record, and `get_local_id` was removed
+  - Pass the payload of `get_device` to `normalize_device` before creating a `RointeDevice`
+  - The client logs in again by itself when its session can't be renewed
+  - `scripts/probe.py` shows what Rointe answers for an account, without changing anything
+  - Requires Python 3.11
 - V1.10.0
   - `RointeDevice.buzzer` holds whether the control panel makes sounds (`None` when the device does not report it). `set_device_setting` accepts `buzzer`
+- V1.9.0
+  - Discover Rointe Lite installations when Connect returns none. Thanks to @LeGmask for identifying the Lite path in #8.
+  - `RointeDevice.error_heating`, `error_low_wifi` and `error_temperature_probe` hold the device's error flags (`None` when the device does not report them)
+  - `RointeDevice.backlight`, `backlight_on` and `color` hold the display's standby brightness, brightness in use and color (`None` when the device does not report them). `set_device_setting` accepts all three
+- V1.8.0
+  - Added `set_device_preset_temp` to change the comfort or eco temperature. A device running that preset also gets the new target temperature
+  - Added `set_device_setting` to change a setting: the control panel locks (`block_local`, `block_remote`), open window detection (`windows_open_mode`) and anti-frost (`ice_mode`)
+  - Added `set_device_user_mode` to turn user mode on or off, optionally with new limits. When it is on, the target, eco and comfort temperatures are moved into its range in the same update, as the Rointe app does: the device limits itself but leaves the stored values as they were
+  - `RointeDevice.block_local` and `block_remote` hold the control panel locks (`None` when the device does not report them)
+  - `RointeDevice.windows_open_mode` and `windows_open_status` hold open window detection and whether an open window is detected (`None` when the device does not report them). `set_device_setting` accepts `windows_open_mode`
+  - `RointeDevice.status_warming` holds the device's heating element state (`None` when the device does not report it)
+- V1.7.0
+  - `RointeAPI` takes an optional `time_zone`. Auto mode picks the comfort/eco slot of the schedule at the local hour of that time zone (before, it always used UTC, which was off by 1–2 hours outside UTC), and hourly energy records are looked up in the same time zone. Without it, behaviour is unchanged
+  - `get_current_schedule_mode` takes an optional time zone, and returns no schedule mode instead of failing when the schedule is incomplete
+  - Login errors include Firebase's reason, e.g. `Authentication returned 400 (INVALID_PASSWORD)`
+  - `get_device` reports an error when the device does not exist (Firebase answers `null`), instead of success with no data
+  - `set_device_preset` rejects unknown presets instead of sending an empty update
+  - Installations without zones or without a location, invalid JSON, `null` bodies and incomplete login, token refresh and energy responses return an error instead of raising
+  - No token refresh is attempted when there is no refresh token
+  - The device type is lowercased like the product version
+  - Firmware helpers handle device-style versions (`2_0_1`) and missing `end_user` data
+  - Added a test suite (pytest, with HTTP mocked) for the API client, the device model and the utilities
+  - Added a Makefile: `make check` runs the linters and tests, `make release` checks the version and changelog before uploading
+  - Added GitHub Actions CI running the checks and tests on Python 3.13 and 3.14
+  - The `tests` package is no longer included in the published package
+  - `requirements-dev.txt` lists only the tools used directly
+- V1.6.2
+  - HTTP errors (for example 401) are now reported with their status code instead of "No response from API", including failed PATCH requests that used to have no error message
+  - Every request now has a 15 second timeout, so a stalled connection no longer blocks the caller
+  - Turning a device off in manual mode no longer sets its target temperature to 20 °C (tggm/rointe-radiators#43)
+  - `set_device_mode` takes an optional `temp` for heat mode (defaults to the comfort temperature)
+- V1.6.1
+  - No code changes
+  - `requirements.txt` only lists runtime dependencies; dev tooling moved to `requirements-dev.txt`
+  - Fixed project name and version in `pyproject.toml`
+  - Added development setup instructions to the README
+- V1.6.0
+  - Fixed `ApiResponse` being created with missing arguments on "no response" errors, which raised `TypeError`
+  - Fixed `get_installation_by_id` failure path returning the `ApiResponse` class instead of the error response
+  - Fixed energy stats `created` timestamp storing the `datetime.now` function instead of its value
+  - Fixed `_send_patch_request` crashing when called without a body
+  - Token refresh now returns `False` on network errors, consistent with its other failure paths
+  - `firmware_version` and `latest_firmware_version` are now `Optional[str]`
+  - Added type hints across the package (passes mypy)
+  - Tooling: pre-commit with mypy, flake8 and isort; dev dependencies moved to `requirements-dev.txt`
+- V1.5.1
+  - Fix support for CT.2 Thermostat #10
+- V1.5.0
+  - No changes. Version bump
+- v1.4.1
+  -Fixes wrong package name
+- v1.4.0
+  - Added support for Oval Towel
+- v1.3.1
+  - Fixed an error on the ICE preset name.
+- v1.3.0
+  - Added support for sub-zones
+- v1.2.5.2
+  - Added experimental support for Belize / Olympia radiators
+- v1.2.5.1
+  - Fixed error in determining the latest FW available
+- v1.2.5
+  - Login now returns localID
+  - Method get_local_id no longer required.
+- v1.2.4
+  - Python update to 3.10
+  - Minor corrections
+- v1.2.2
+  - Version bump
+- v1.2.1
+  - Packaging lib update
+- v1.2.0
+  - Code refactoring
+  - Improved firmware update detection
+- v1.0.10
+  - Retrieve firmware versions by device
+- v1.0.9b1
+  - Handle erros in communication with the API.
+- v1.0.8
+  - When setting hvac mode to auto, set the temperature to Comfort.
+  - Fix authentication refresh issue.
+- v1.0.7
+  - Minor fixes.

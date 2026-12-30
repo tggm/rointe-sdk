@@ -648,6 +648,7 @@ async def test_set_device_preset_temp(
         ("backlight", 0),
         ("backlight_on", 10),
         ("color", "#ffa600"),
+        ("buzzer", True),
     ],
 )
 async def test_set_device_setting(
