@@ -783,6 +783,7 @@ def test_set_device_preset_temp_unknown(
         pytest.param("backlight", 0, id="backlight"),
         pytest.param("backlight_on", 10, id="backlight_on"),
         pytest.param("color", "#ffa600", id="color"),
+        pytest.param("buzzer", True, id="buzzer"),
     ],
 )
 def test_set_device_setting(
