@@ -9,6 +9,7 @@
   - The client logs in again by itself when its session can't be renewed, and renews a token that Rointe refuses before its time
   - `RointeAccessError`, a kind of `RointeResponseError`, means that the database refused the session or a write
   - `scripts/probe.py` shows what Rointe answers for an account, without changing anything. It hides every value that is not known to be safe to share, and can compare the serial numbers of two accounts
+  - `RointeDevice.offset_probe` holds the correction of the temperature probe (`None` when the device does not report it). `set_device_setting` accepts `offset_probe` on Rointe Connect
   - Requires Python 3.11
 - V1.10.0
   - `RointeDevice.buzzer` holds whether the control panel makes sounds (`None` when the device does not report it). `set_device_setting` accepts `buzzer`

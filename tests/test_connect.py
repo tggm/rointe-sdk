@@ -680,6 +680,7 @@ async def test_set_device_preset_temp(
         ("ice_mode", True),
         ("windows_open_mode", True),
         ("backlight", 0),
+        ("offset_probe", -1.5),
         ("backlight_on", 10),
         ("color", "#ffa600"),
         ("buzzer", True),

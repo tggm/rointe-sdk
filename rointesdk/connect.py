@@ -41,6 +41,7 @@ class ConnectClient(RointeClient):
             "buzzer",
             "color",
             "ice_mode",
+            "offset_probe",
             "user_mode",
             "windows_open_mode",
         }

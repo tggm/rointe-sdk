@@ -72,6 +72,8 @@ class RointeDevice:
 
     # Control panel sound, None when the device does not report it
     buzzer: bool | None
+    # Subtracted from the temperature the probe measures.
+    offset_probe: float | None
 
     # Schedule
     schedule: list[str]
@@ -169,6 +171,9 @@ class RointeDevice:
         )
         self.color = data.get("color")
         self.buzzer = bool(data["buzzer"]) if "buzzer" in data else None
+        self.offset_probe = (
+            float(data["offset_probe"]) if "offset_probe" in data else None
+        )
         self.schedule = data["schedule"]
         self.schedule_day = data.get("schedule_day", 0)
         self.schedule_hour = data.get("schedule_hour", 0)
