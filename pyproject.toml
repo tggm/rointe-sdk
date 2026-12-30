@@ -23,9 +23,11 @@ extend-ignore = "E203, W503"
 
 [tool.poetry]
 name = "rointe-sdk"
-version = "1.9.0"
+version = "2.0.0b1"
 description = "Rointe SDK lib"
 authors = ["tggm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,2 +1,2 @@
-requests>=2.27.1
+aiohttp>=3.10
 packaging>=21.2
