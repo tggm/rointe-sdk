@@ -1,5 +1,15 @@
 # Changelog
 
+- V2.0.0b1
+  - Support for Rointe Nexa accounts. **Not tested with a real account yet**: written from what the community published (thanks to @DannyAMiles, JYewman, ermitovski, Atmaybury-25 and alemuro) and tested with simulated answers. Energy is not available, and only open window detection can be changed besides the temperatures, mode and presets
+  - **Breaking:** the SDK is now async and uses aiohttp. `RointeAPI` is replaced by `create_client(platform, session, username, password, time_zone)`, which returns a client with the same methods for Rointe Connect (and Lite) and for Rointe Nexa
+  - **Breaking:** methods return their result and raise a `RointeError` when they fail, instead of returning an `ApiResponse`. `RointeAuthError` means the credentials are wrong, `RointeConnectionError` that Rointe can't be reached, and `RointeResponseError` anything else
+  - **Breaking:** `initialize_authentication` is now `login`, `get_installations` returns an empty dict when there are none, `get_latest_energy_stats` returns `None` when there is no record, and `get_local_id` was removed
+  - Pass the payload of `get_device` to `normalize_device` before creating a `RointeDevice`
+  - The client logs in again by itself when its session can't be renewed, and renews a token that Rointe refuses before its time
+  - `RointeAccessError`, a kind of `RointeResponseError`, means that the database refused the session or a write
+  - `scripts/probe.py` shows what Rointe answers for an account, without changing anything. It hides every value that is not known to be safe to share, and can compare the serial numbers of two accounts
+  - Requires Python 3.11
 - V1.10.0
   - `RointeDevice.buzzer` holds whether the control panel makes sounds (`None` when the device does not report it). `set_device_setting` accepts `buzzer`
 - V1.9.0
