@@ -8,10 +8,12 @@ import pytest
 
 from rointesdk import (
     RointeAccessError,
+    RointeAccountNotMigratedError,
     RointeAuthError,
     RointeClient,
     RointeConnectionError,
     RointeError,
+    RointeLoginError,
     RointeResponseError,
 )
 from rointesdk.device import RointeDevice
@@ -38,6 +40,11 @@ INSTALLATIONS_URL = "https://rointenexa.com/api/installations"
 DEVICE_URL = f"https://{NEXA_DATABASE_HOST}/devices/{SERIAL}.json"
 
 LOGIN_ANSWER = {"data": {"token": API_TOKEN, "user": {"id": USER_ID}}}
+# As answered on 2026-12-31 to an email without an account, without its requestId.
+WRONG_CREDENTIALS = {
+    "data": {"message": "Incorrect username or password"},
+    "commons": None,
+}
 INSTALLATIONS: dict[str, Any] = {
     "data": [
         {
@@ -145,7 +152,19 @@ async def test_login(session: FakeSession) -> None:
 @pytest.mark.parametrize(
     ("answer", "error"),
     [
-        pytest.param({"status": 418}, RointeAuthError, id="wrong_credentials"),
+        pytest.param(
+            {"json_body": WRONG_CREDENTIALS, "status": 418},
+            RointeAuthError,
+            id="wrong_credentials",
+        ),
+        pytest.param(
+            {"json_body": {"data": {"message": "Too many requests"}}, "status": 418},
+            RointeResponseError,
+            id="too_many_requests",
+        ),
+        pytest.param({"status": 418}, RointeResponseError, id="418_without_reason"),
+        pytest.param({"status": 410}, RointeAccountNotMigratedError, id="on_connect"),
+        pytest.param({"status": 411}, RointeLoginError, id="http_411"),
         pytest.param({"status": 401}, RointeAuthError, id="http_401"),
         pytest.param({"status": 400}, RointeResponseError, id="http_400"),
         pytest.param({"status": 403}, RointeResponseError, id="firewall"),
@@ -170,13 +189,13 @@ async def test_login_failure(
 
 
 async def test_login_reason(session: FakeSession) -> None:
-    """Rointe's explanation is kept, without the email."""
-    body = {"data": {"message": f"No user {USERNAME}"}}
-    session.add("POST", LOGIN_URL, body, status=418)
+    """Rointe's explanation is kept, without the email or password."""
+    body = {"data": {"message": f"No user {USERNAME} with {PASSWORD}"}}
+    session.add("POST", LOGIN_URL, body, status=411)
 
-    with pytest.raises(RointeAuthError) as raised:
+    with pytest.raises(RointeLoginError) as raised:
         await make_client(session).login()
-    assert str(raised.value) == "Nexa login returned 418 (No user <email>)"
+    assert str(raised.value) == "Nexa login returned 411 (No user <email> with <password>)"
 
 
 async def test_database_login_failure(session: FakeSession) -> None:
@@ -272,7 +291,7 @@ async def test_password_changed_during_use(
     await client.get_installations()
     client._installations_expire_at = 0
     session.answers[("POST", LOGIN_URL)] = []
-    session.add("POST", LOGIN_URL, status=418)
+    session.add("POST", LOGIN_URL, WRONG_CREDENTIALS, status=418)
 
     with pytest.raises(RointeAuthError):
         await client.get_installations()
@@ -358,8 +377,7 @@ async def test_normalize_device(client: NexaClient) -> None:
     assert device.schedule == [letter * 24 for letter in "CEOCEOC"]
     assert device.serialnumber == SERIAL
     assert device.firmware_version == "3.0.4"
-    # Its meaning on Nexa is unconfirmed.
-    assert device.status_warming is None
+    assert device.status_warming == 2
 
 
 @pytest.mark.parametrize(

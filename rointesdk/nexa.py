@@ -15,7 +15,14 @@ import aiohttp
 from .client import RointeClient, RointePlatform, sync_time
 from .device import RointeDevice
 from .dto import EnergyConsumptionData
-from .errors import RointeAccessError, RointeAuthError, RointeError, RointeResponseError
+from .errors import (
+    RointeAccessError,
+    RointeAccountNotMigratedError,
+    RointeAuthError,
+    RointeError,
+    RointeLoginError,
+    RointeResponseError,
+)
 from .firebase import FirebaseAuth, database_merge, is_expired_token, request_json
 from .settings import (
     NEXA_API_URL,
@@ -30,9 +37,9 @@ from .settings import (
     NEXA_LOGIN_PATH,
 )
 
-# Nexa answers a wrong email or password with 418. Others, such as the 403 of a
-# firewall, are not about the password.
-LOGIN_REJECTED = (401, 418)
+# Nexa answers a wrong email or password with 418 and this message. It is reported
+# to use 418 for too many requests too, which is not about the password.
+WRONG_CREDENTIALS_MESSAGE = "incorrect username or password"
 
 # RointeDevice can't do without them, and there is no safe default.
 REQUIRED_FIELDS = ("temp", "temp_probe", "comfort", "eco", "ice")
@@ -102,12 +109,8 @@ class NexaClient(RointeClient):
                 "migrate": False,
             },
         )
-        if status in LOGIN_REJECTED:
-            raise RointeAuthError(
-                f"Nexa login returned {status}{self._login_reason(body)}"
-            )
         if status != 200:
-            raise RointeResponseError(f"Nexa login returned {status}", status)
+            raise self._login_error(status, body)
 
         try:
             token = str(body["data"]["token"])
@@ -123,13 +126,28 @@ class NexaClient(RointeClient):
             raise RointeResponseError("Nexa database refused the login") from err
         self._token = token
 
-    def _login_reason(self, body: Any) -> str:
-        """Return Rointe's explanation of a rejected login, without the email."""
+    def _login_error(self, status: int, body: Any) -> RointeError:
+        """Return the error of a refused login, without the email or password."""
         data = body.get("data") if isinstance(body, dict) else None
         reason = data.get("message") if isinstance(data, dict) else None
-        if not isinstance(reason, str):
-            return ""
-        return f" ({reason[:100].replace(self._username, '<email>')})"
+        message = f"Nexa login returned {status}"
+        if isinstance(reason, str):
+            safe = reason.replace(self._username, "<email>")
+            safe = safe.replace(self._password, "<password>")
+            message += f" ({safe[:100]})"
+
+            if status == 418 and WRONG_CREDENTIALS_MESSAGE in reason.lower():
+                return RointeAuthError(message)
+
+        if status == 401:
+            return RointeAuthError(message)
+        if status == 410:
+            # Rointe's web page then offers to migrate the account.
+            return RointeAccountNotMigratedError(message, status)
+        if status == 411:
+            # The web page shows it as a login error. Its meaning is unknown.
+            return RointeLoginError(message, status)
+        return RointeResponseError(message, status)
 
     async def _ensure_database_login(self) -> str:
         """Return a valid database token."""
@@ -260,9 +278,6 @@ class NexaClient(RointeClient):
         data.setdefault("temp_calc", data.get("temp_probe"))
         for field in ("last_sync_datetime_app", "last_sync_datetime_device"):
             data.setdefault(field, 0)
-
-        # Unconfirmed: other clients read 1 and 2 the opposite way of Connect.
-        data.pop("status_warming", None)
 
         firmware = payload.get("firmware")
         if isinstance(firmware, dict):

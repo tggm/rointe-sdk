@@ -7,6 +7,7 @@
   - **Breaking:** `initialize_authentication` is now `login`, `get_installations` returns an empty dict when there are none, `get_latest_energy_stats` returns `None` when there is no record, and `get_local_id` was removed
   - Pass the payload of `get_device` to `normalize_device` before creating a `RointeDevice`
   - The client logs in again by itself when its session can't be renewed, and renews a token that Rointe refuses before its time
+  - `RointeLoginError`, a kind of `RointeResponseError`, means that Rointe Nexa refused the login for a reason other than the credentials, and `RointeAccountNotMigratedError` that the account seems to be still on Rointe Connect. The SDK never asks Rointe to migrate an account
   - `RointeAccessError`, a kind of `RointeResponseError`, means that the database refused the session or a write
   - `scripts/probe.py` shows what Rointe answers for an account, without changing anything. It hides every value that is not known to be safe to share, and can compare the serial numbers of two accounts
   - `RointeDevice.offset_probe` holds the correction of the temperature probe (`None` when the device does not report it). `set_device_setting` accepts `offset_probe` on Rointe Connect

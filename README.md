@@ -42,7 +42,8 @@ async def main():
 - `RointePlatform.NEXA` has not been tested with a real account yet.
 
 All errors derive from `RointeError`. `RointeAuthError` means the email or password
-is wrong; the others can be temporary.
+is wrong, and `RointeAccountNotMigratedError` that a Rointe Nexa login used an account
+that seems to be still on Rointe Connect; the others can be temporary.
 
 `python scripts/probe.py nexa` (or `connect`) shows what Rointe answers for an
 account, without changing anything. Names, serial numbers and any value that is not
